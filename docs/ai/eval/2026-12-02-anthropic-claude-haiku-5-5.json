@@ -1,0 +1,44 @@
+{
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "promptVersion": "dg-2026-12-01b",
+  "split": "dev",
+  "rows": [
+    {
+      "id": "en-1",
+      "lang": "en",
+      "split": "dev",
+      "outcome": "error",
+      "firstPass": null,
+      "finalOk": null,
+      "repaired": false,
+      "intent": null,
+      "misses": [
+        "error: provider answered 401: Unauthorized"
+      ],
+      "askRecall": null,
+      "askPrecision": null,
+      "codes": [],
+      "costMicro": 0,
+      "ms": 0
+    },
+    {
+      "id": "en-2",
+      "lang": "en",
+      "split": "dev",
+      "outcome": "error",
+      "firstPass": null,
+      "finalOk": null,
+      "repaired": false,
+      "intent": null,
+      "misses": [
+        "error: provider answered 401: Unauthorized"
+      ],
+      "askRecall": null,
+      "askPrecision": null,
+      "codes": [],
+      "costMicro": 0,
+      "ms": 0
+    }
+  ]
+}

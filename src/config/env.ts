@@ -27,6 +27,10 @@ export const blankAsUnset = z
 
 const schema = z.object({
   PORT: z.coerce.number().default(3001),
+  // SEC-2026-12-03 (S3): which proxy may tell us the visitor's address
+  // (X-Forwarded-For). nginx on the same box = 'loopback' (the default).
+  // 'false' = trust nobody (the API faces the internet directly). Never 'true'.
+  TRUST_PROXY: z.string().default('loopback'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
   DATABASE_URL: z.string().min(1),
@@ -141,6 +145,23 @@ const schema = z.object({
   AI_BASE_URL: z.string().optional(),
   AI_API_KEY: z.string().optional(),
   AI_MODEL: z.string().optional(),
+
+  // DRILLGEN-2 (1 Dec 2026): the AI drill generator. Off unless
+  // DRILLGEN_ENABLED='true'; then the owner can use it, and coaches only when
+  // DRILLGEN_OPEN='true' as well. Provider and model are settings (bake-off:
+  // anthropic/claude-haiku-5-5, openai/gpt-6-luna, gemini/gemini-3.8-flash).
+  DRILLGEN_ENABLED: blankAsUnset,
+  DRILLGEN_OPEN: blankAsUnset,
+  /** Testing (owner, 1 Dec 2026): coach emails that may use it before it opens, comma-separated. */
+  DRILLGEN_TESTERS: blankAsUnset,
+  DRILLGEN_PROVIDER: z.enum(['anthropic', 'openai', 'gemini']).default('anthropic'),
+  DRILLGEN_MODEL: z.string().default('claude-haiku-5-5'),
+  /** Stop generating for the day after this much AI spend (USD), then "busy". */
+  DRILLGEN_DAILY_USD: z.coerce.number().positive().default(5),
+  /** OpenAI reasoning models only: 'minimal' / 'low'. Unset = not sent. */
+  DRILLGEN_OPENAI_REASONING: blankAsUnset,
+  ANTHROPIC_API_KEY: blankAsUnset,
+  OPENAI_API_KEY: blankAsUnset,
 
   // ASK (21 Oct 2026): the coach help assistant. Off unless 'true'. Answers
   // with AI when the provider above is configured, as a help search when not.

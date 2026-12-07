@@ -44,6 +44,15 @@ import { playerLockdown } from './middleware/player-guard.js'
 import { familyRoutes } from './modules/family/family.routes.js'
 import { activityRoutes } from './modules/activity/activity.routes.js'
 import { assistantRoutes } from './modules/assistant/assistant.routes.js'
+import { drillgenRoutes } from './modules/drillgen/drillgen.routes.js'
+
+/** TRUST_PROXY → Fastify's trustProxy: 'false' = nobody; a list of IPs/CIDRs or 'loopback' otherwise. Never `true`. */
+export function trustProxySetting(v: string): string | false {
+  const t = v.trim()
+  if (!t || t === 'false') return false
+  if (t === 'true' || t === '*') throw new Error('TRUST_PROXY=true would let anyone fake their IP: name the proxy (loopback or its address)')
+  return t
+}
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -64,6 +73,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Fastify 5 and goes away in 6 — it still works today, but silently, which
     // is the worst way for a security-adjacent limit to change.
     routerOptions: { maxParamLength: 1024 },
+    // SEC-2026-12-03 (S3): the API sits behind nginx, so without this every
+    // request came from 127.0.0.1 — every per-IP limit (global 100/min, login,
+    // register 20/h, contact 5/h) was shared by ALL visitors, and the IP in the
+    // logs and the signed agreements was nginx's. Only the local proxy is
+    // trusted, so a visitor can't fake an address by sending the header.
+    trustProxy: trustProxySetting(env.TRUST_PROXY),
     // One ID per request, reused from the browser's X-Request-Id when it sent
     // a sane one. It is on every log line (`reqId`), in the X-Request-Id
     // response header, in every 5xx body and on the Sentry event — the single
@@ -200,6 +215,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(activityRoutes, { prefix: '/api/activity' })
   // ASK (21 Oct 2026): coaches only — not on the player allow-list, on purpose.
   await app.register(assistantRoutes, { prefix: '/api/assistant' })
+  await app.register(drillgenRoutes, { prefix: '/api/drillgen' })
   await app.register(ebooksRoutes, { prefix: '/api/ebooks' })
   // Writing books. Separate from /api/ebooks (which is the shop and the
   // reader) because every route here is scoped to the signed-in author and

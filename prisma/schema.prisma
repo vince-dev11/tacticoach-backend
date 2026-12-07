@@ -149,6 +149,7 @@ model User {
   squads          Squad[]
   squadPlayers    SquadPlayer[]
   aiUsage         AiUsage[]
+  aiGenerations   AiGeneration[]
   /// ACTIVITY-LOG (23 Nov 2026): what a coach did in the app, for the owner's analytics.
   activityEvents  ActivityEvent[]
   aiCorrections   AiCorrection[]
@@ -464,6 +465,39 @@ model AiUsage {
   @@index([userId, createdAt])
   @@index([userId, promptHash, createdAt])
   @@map("ai_usage")
+}
+
+/// DRILLGEN-2 (1 Dec 2026): one row per AI drill generation call — model,
+/// tokens, cost and the football checks' codes. Never the prompt or names.
+model AiGeneration {
+  id               Int      @id @default(autoincrement())
+  userId           Int      @map("user_id")
+  provider         String   @db.VarChar(16)
+  model            String   @db.VarChar(64)
+  promptVersion    String   @map("prompt_version") @db.VarChar(24)
+  lang             String   @db.VarChar(8)
+  /// ready | ask | invalid | error
+  status           String   @db.VarChar(12)
+  /// This call was the one repair after the checks refused the first answer.
+  repair           Boolean  @default(false)
+  tokensIn         Int      @default(0) @map("tokens_in")
+  tokensCached     Int      @default(0) @map("tokens_cached")
+  tokensCacheWrite Int      @default(0) @map("tokens_cache_write")
+  tokensOut        Int      @default(0) @map("tokens_out")
+  /// USD × 1,000,000; null when the model's price is unknown.
+  costMicroUsd     Int?     @map("cost_micro_usd")
+  ms               Int      @default(0)
+  /// The engine's error codes for this answer, comma-separated.
+  issues           String?  @db.VarChar(500)
+  /// What the coach did with it: kept | discarded, or failed (the checks refused it after its repair; gives the AI credit back).
+  outcome          String?  @db.VarChar(12)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("ai_generations")
 }
 
 /// A coach's correction of an AI generation: the difference between what we

@@ -58,7 +58,7 @@ Brief: `tacticoach-frontend/docs/briefs/2026-11-25-paddle-billing.md`. Setup: `d
    - **Web build:**
      - `VITE_PADDLE_CLIENT_TOKEN` (the client-side token, `test_…` / `live_…`, never the API key);
      - `VITE_PADDLE_ENV=sandbox|production`.
-   - **Paddle → Events → Notifications:** `https://tacticoach.co.uk/api/webhooks/paddle` with the six events above.
+   - **Paddle → Events → Notifications:** `https://api.tacticoach.co.uk/api/webhooks/paddle` with the six events above. (The web nginx does not proxy `/api`; corrected 2 Dec 2026. The live destination was created with this URL on 2 Dec 2026.)
    - **Paddle → Checkout → Default payment link:** `https://tacticoach.co.uk/checkout`.
    - **Paddle → Settings → Sales tax:** prices **inclusive** of tax (decision D).
 4. **Sandbox run** (setup doc section 8). Test card `4242 4242 4242 4242`, CVV 100:
