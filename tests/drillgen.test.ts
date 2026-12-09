@@ -208,7 +208,7 @@ describe('DRILLGEN-2 · the prompt', () => {
 
 describe('DRILLGEN-6 · coach-facing words and creativity (prompt dg-2026-12-02b)', () => {
   it('the coach never reads player refs or home/away; US coaches read yards; drills stay in metres', () => {
-    expect(PROMPT_VERSION).toBe('dg-2026-12-07a')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-07b')
     expect(SYSTEM).toMatch(/never player refs \("home:1"\) or the words home\/away\/neutral/)
     expect(SYSTEM).toMatch(/yards for US English, metres otherwise\); the drill fields always stay in metres/)
     expect(SYSTEM).toMatch(/gender-neutral/)
@@ -625,7 +625,7 @@ describe('DRILLGEN-8 · winning the ball (the Brazilian coach: the press never w
     expect(SYSTEM).toMatch(/- tackle:/)
     expect(SYSTEM).toMatch(/- intercept:/)
     expect(SYSTEM).toMatch(/Winning the ball/)
-    expect(PROMPT_VERSION).toBe('dg-2026-12-07a')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-07b')
   })
 })
 
@@ -680,5 +680,14 @@ describe('DRILLGEN-11 step 2 · the counter-target and the reset moment', () => 
     expect(SYSTEM).toMatch(/"counter" \(drill\)/)
     expect(SYSTEM).toMatch(/"reset" \(drill/)
     expect(SYSTEM).toMatch(/a goal at EACH end/)
+  })
+})
+
+describe('AUDIT-2026-12-07 #9 · offside as the coach wants it', () => {
+  it('"auto" leaves it to the engine; "on" / "off" are passed through', () => {
+    expect(toDrillSpec(DrillResponse.parse(ANSWER).drill).offside).toBeUndefined()
+    expect(toDrillSpec(DrillResponse.parse({ ...ANSWER, drill: { ...ANSWER.drill, offside: 'Off' } }).drill).offside).toBe(false)
+    expect(toDrillSpec(DrillResponse.parse({ ...ANSWER, drill: { ...ANSWER.drill, offside: 'on' } }).drill).offside).toBe(true)
+    expect(SYSTEM).toMatch(/"offside" \(drill\)/)
   })
 })

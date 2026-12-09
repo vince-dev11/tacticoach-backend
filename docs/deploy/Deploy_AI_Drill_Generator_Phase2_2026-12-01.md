@@ -202,6 +202,55 @@ Brief: `tacticoach-frontend/docs/briefs/2026-12-03-ai-tactical-layer.md`. It cam
     - the ball stays where the move left it.
 - **Tests:** web `drillgenAims.test.ts`; API `drillgen.test.ts` (DRILLGEN-11 step 2).
 
+## End-to-end audit fixes (AUDIT-2026-12-07: #1, #2, #4, #5, #9)
+
+The audit played 17 drills through the editor's motion plan: 12 real AI answers and our 5 examples.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | The AI's written sheet was lost on Keep | New **"Keep as drill sheet"** button: it keeps the board and opens a new drill sheet with the objective, organisation, coaching points, progressions, rules, success line, area, players and key point filled in, plus the drill as its first picture. The hand-over goes through sessionStorage. Copy is in all 7 locales. |
+| 2 | The ball flew through a player in 3 of 17 drills (0.2 token radii in our small-sided example) | `untangle` treats the pass or shot in flight as an obstacle that never gives way; the player bends round it or steps out of its path. |
+| 4 | Players frozen for the whole video in 7 of 17 drills | Unmoved off-ball players shift with their team's block each beat: a small move, clear of everyone's path. Rondo attackers hold the edge. Now 2 of 17 drills, both the same drill (it appears in two of the test sets). |
+| 5 | Pressing unit made long, crossing runs | Lane-closers take a short step of 4–6.5 m; the cover may go further. |
+| 9 | Finishing drills refused for offside | `offsideApplies()`: off by default in finishing practices, on in small-sided games to small or big goals. The AI sets `offside` to `on` or `off` when the coach says so (prompt `dg-2026-12-07b`). |
+
+**Tests:**
+
+- web `drillgenAudit.test.ts` (14 tests) and `aiDrillBoard.test.tsx`;
+- API `drillgen.test.ts` (#9);
+- the drill, i18n and terminology tests: 840 passing.
+
+## Videos that keep moving (MOTION-FLOW, 8 Dec 2026)
+
+**Problem (owner, 8 Dec 2026):** "stuck, then it starts after a second". The coach's videos and the Instagram reel opened on a still board for 3.4 s. The pressing video froze for 1.3 s mid-way.
+
+- **Web, all boards (`videoExport.ts`):**
+    - a stop-and-think question on the FIRST move no longer freezes the opening; it is the caption while that move plays;
+    - later questions hold for 2.2 s (was 3.5 s).
+- **AI engine:** on a shot, team-mates follow in for the rebound and defenders recover towards the goal. The picture no longer freezes while only the ball moves.
+- **Result:** the 5 Brazil videos have no freeze longer than 0.4 s (measured frame by frame).
+- **Tests:** `boardTeach.test.tsx` (MOTION-FLOW), `drillgenAudit.test.ts` (MOTION-FLOW).
+
+## Animation QA, layer 1 (AI-ANIM-QA, 9 Dec 2026)
+
+- **New web test `drillgenAnimationQA.test.ts`:** 18+ real AI drills (corpus `tests/fixtures/drillgenCorpus.ts` plus the 2 Dec bake-off) and our examples are played on the 2D video's own timeline. That means the editor's loading, the motion plan and the video's schedule. Limits: still ≤ 0.6 s (≤ 0.3 s at the start), centres ≥ 1 token radius apart, ball ≥ 0.9 radius from third players, no frozen players, ≤ 9.5 m/s, no teleports, never pressing alone. `KNOWN` lists the 4 that still fail, with reasons; the list only shrinks.
+- **Found and fixed:**
+    - Players sprinted at **12–20 m/s**. An untangle bend turned a 4 m move into a 19 m loop; bends are now at most a third longer than the straight run.
+    - Runs timed on the pass didn't fit their moment; a moment now lasts the wait plus the run at 5.5 m/s.
+    - The reset is a jog (3.5 m/s).
+    - Top speed across the corpus: 20 → 9.2 m/s.
+- **Still open (`KNOWN`):** 3 near-collisions in AI-named runs (two in the drills sent to the Brazilian coach) and 1 pass past a team-mate.
+- **Layer 2 (live, on the Mac):** `tests/e2e-live/ai-animation.spec.ts` exports the real video and reads the file with ffmpeg (`lib/videoMotion.ts`). Run it before each release; `E2E_AI=1` adds 3 fresh AI drills. The reader was checked on the coach's files: the 7 Dec videos fail (3.4 s at the start, a 1.3 s freeze), and the 9 Dec ones pass (longest still 0.4 s).
+- **Brazil package:** the videos were re-exported as `brasil-v6-*` with the speed fix, and the PDF and zip rebuilt.
+- **Near-collisions fixed (9 Dec):**
+    - A run into space is checked again once everyone's end is known, so it never ends on or runs through a team-mate (Brazil pressing, beat 3).
+    - A team-mate standing waiting for the ball may take a short step (≤ 3 m) out of a run's way.
+    - A presser closes down along a clear line, and curves round the player on the ball only when there's no clear side (Brazil counter-attack, beat 1).
+    - A bent run's extra length counts in the moment's length.
+    - Runs timed on the pass are placed on the editor's clock (struck at about 0.9 s).
+    - The reset jog may curve more.
+- **`KNOWN` is down from 4 to 3:** a reset brush in the Brazil pressing drill, the 15 × 12 m possession (too tight), and a pass past a team-mate (bake-off de-2).
+
 ## To test on the Mac
 
 1. API `.env`: `DRILLGEN_ENABLED=true`, `DRILLGEN_TESTERS=` (test coaches' emails, comma-separated), and the key for the provider you're testing: `ANTHROPIC_API_KEY=…` (Claude, the default) — or `DRILLGEN_PROVIDER=openai`, `DRILLGEN_MODEL=gpt-6-luna`, `OPENAI_API_KEY=…` — or `DRILLGEN_PROVIDER=gemini`, `DRILLGEN_MODEL=gemini-3.8-flash` (uses `GEMINI_API_KEY`).

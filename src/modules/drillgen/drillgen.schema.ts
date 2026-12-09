@@ -28,6 +28,8 @@ export const ASK_FIELDS = ['count', 'space', 'gk', 'other'] as const
 export const MARKS = ['endZones', 'halfway', 'thirds', 'channels'] as const
 /** DRILLGEN-11 step 2: what the team without the ball attacks when it wins it (drawn on the board). */
 export const COUNTERS = ['none', 'miniGoals', 'gates', 'endLine'] as const
+/** AUDIT-2026-12-07 #9: offside as the coach wants it; 'auto' = TactiCoach's default for the practice. */
+export const OFFSIDE = ['auto', 'on', 'off'] as const
 
 const str = { type: 'string' } as const
 const int = { type: 'integer' } as const
@@ -73,6 +75,7 @@ export const DRILL_RESPONSE_SCHEMA = obj({
     // DRILLGEN-11 step 2: the defending team's counter-target, and the reset moment's caption ("" = none).
     counter: enumOf(COUNTERS),
     reset: str,
+    offside: enumOf(OFFSIDE),
     // focus: the player whose decision this beat is about ("" = none);
     // question: a stop-and-think question shown before the key beat ("" on all others).
     beats: { type: 'array', items: obj({ note: str, focus: str, question: str, acts: { type: 'array', items: ACT_SCHEMA } }) },
@@ -128,6 +131,7 @@ export const DrillResponse = z.object({
     purpose: z.string().default(''),
     counter: ci(COUNTERS).default('none'),
     reset: z.string().default(''),
+    offside: ci(OFFSIDE).default('auto'),
     beats: z.array(z.object({ note: z.string(), focus: z.string().default(''), question: z.string().max(200).default(''), acts: z.array(Act) })),
   }),
   sheet: z.object({
@@ -157,6 +161,7 @@ export interface DrillSpecOut {
   purpose?: string
   counter?: Exclude<(typeof COUNTERS)[number], 'none'>
   reset?: string
+  offside?: boolean
   phases: { acts: Record<string, string | undefined>[]; note?: string; focus?: string; question?: string }[]
 }
 
@@ -194,5 +199,6 @@ export function toDrillSpec(d: DrillResponse['drill']): DrillSpecOut {
     ...(d.purpose?.trim() ? { purpose: d.purpose.trim().slice(0, 80) } : {}),
     ...(d.counter && d.counter !== 'none' ? { counter: d.counter } : {}),
     ...(d.reset?.trim() ? { reset: d.reset.trim().slice(0, 80) } : {}),
+    ...(d.offside === 'on' ? { offside: true } : d.offside === 'off' ? { offside: false } : {}),
   }
 }
