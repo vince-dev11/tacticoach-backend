@@ -251,6 +251,26 @@ The audit played 17 drills through the editor's motion plan: 12 real AI answers 
     - The reset jog may curve more.
 - **`KNOWN` is down from 4 to 3:** a reset brush in the Brazil pressing drill, the 15 × 12 m possession (too tight), and a pass past a team-mate (bake-off de-2).
 
+## AI on drill sheets, part 1: make the sheet from scratch (SHEET-AI, 9 Dec 2026)
+
+Web only; the API is unchanged (it is the same `/drillgen` request). Brief: `tacticoach-frontend/docs/briefs/2026-12-09-ai-drill-sheets.md`.
+
+- **Where:**
+    - **Library → Drill sheets → "New sheet with AI"**, next to "+ New Drill Sheet".
+    - **"Make with AI"** in the top bar of a new, unsaved sheet.
+    - Both buttons show only to coaches the AI is open to (`getDrillgenAccess`).
+- **What happens:** the same AI dialog as the board opens. The result fills the sheet (title, age, players, area, time, set-up, rules, how to win, coaching points) and draws the picture in slot 1.
+- **The sheet is a draft:**
+    - It is **Private and not saved** until the coach presses **Keep sheet**. Autosave is off while the banner shows.
+    - **Discard** throws it away and returns to the library.
+    - The banner lists what the AI assumed.
+    - Keep and discard are recorded against the generation, the same as on the board.
+- **"Keep as drill sheet"** from the board's AI draft now opens the sheet in the same draft mode. Before, it autosaved straight away as Shared (found in the 9 Dec editor check).
+- **Copy:** `sheetAi.*` and `aiDrill.{rules,success,keepSheet}` in all 7 languages; en-US overlay regenerated.
+- **Tests:** `tests/unit/sheetAi.test.tsx` (5) plus the drillgen and sheet suites (914), typecheck and eslint clean.
+- **Checked in Chrome:** "New sheet with AI" opens the dialog on `/drill-sheet?blank=1&ai=new`.
+- **Not yet built:** part 2 (the kids' card helper) and part 3 (improve one box: Sharper / For kids / Translate). Both will be free up to a monthly cap on plans with AI; a full drill stays 1 credit.
+
 ## To test on the Mac
 
 1. API `.env`: `DRILLGEN_ENABLED=true`, `DRILLGEN_TESTERS=` (test coaches' emails, comma-separated), and the key for the provider you're testing: `ANTHROPIC_API_KEY=…` (Claude, the default) — or `DRILLGEN_PROVIDER=openai`, `DRILLGEN_MODEL=gpt-6-luna`, `OPENAI_API_KEY=…` — or `DRILLGEN_PROVIDER=gemini`, `DRILLGEN_MODEL=gemini-3.8-flash` (uses `GEMINI_API_KEY`).
