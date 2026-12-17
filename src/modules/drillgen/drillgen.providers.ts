@@ -57,7 +57,9 @@ export interface CallOptions {
 }
 
 // 2,500 cut one German answer off in the 2 Dec bake-off (de-5); 4,000 leaves room for long-word languages.
-const DEFAULT_MAX_OUTPUT = 4000
+// FOOTBALL-V2 (14 Dec 2026): up to 6 beats; a 10-player wing attack ran past 4,000 and was cut off three times.
+// Only the tokens written are paid for, so the cap costs nothing on short drills.
+const DEFAULT_MAX_OUTPUT = 6000
 const DEFAULT_TIMEOUT_MS = 45_000
 
 export function providerKey(p: ProviderName): string | undefined {

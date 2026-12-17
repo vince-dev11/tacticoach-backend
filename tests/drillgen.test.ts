@@ -208,7 +208,7 @@ describe('DRILLGEN-2 · the prompt', () => {
 
 describe('DRILLGEN-6 · coach-facing words and creativity (prompt dg-2026-12-02b)', () => {
   it('the coach never reads player refs or home/away; US coaches read yards; drills stay in metres', () => {
-    expect(PROMPT_VERSION).toBe('dg-2026-12-07b')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-14a')
     expect(SYSTEM).toMatch(/never player refs \("home:1"\) or the words home\/away\/neutral/)
     expect(SYSTEM).toMatch(/yards for US English, metres otherwise\); the drill fields always stay in metres/)
     expect(SYSTEM).toMatch(/gender-neutral/)
@@ -231,7 +231,7 @@ describe('DRILLGEN-6 · coach-facing words and creativity (prompt dg-2026-12-02b
     mutableEnv.ANTHROPIC_API_KEY = 'test-anthropic'
     const f = vi.fn(async () => okResponse(anthropicBody()))
     await callModel({ provider: 'anthropic', model: 'claude-haiku-5-5', system: SYSTEM, turns: [{ role: 'user', text: 'hi' }], schema: DRILL_RESPONSE_SCHEMA, fetchImpl: f as unknown as typeof fetch })
-    expect(JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)).max_tokens).toBe(4000)
+    expect(JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)).max_tokens).toBe(6000)
     mutableEnv.ANTHROPIC_API_KEY = undefined
   })
 })
@@ -625,7 +625,7 @@ describe('DRILLGEN-8 · winning the ball (the Brazilian coach: the press never w
     expect(SYSTEM).toMatch(/- tackle:/)
     expect(SYSTEM).toMatch(/- intercept:/)
     expect(SYSTEM).toMatch(/Winning the ball/)
-    expect(PROMPT_VERSION).toBe('dg-2026-12-07b')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-14a')
   })
 })
 
@@ -689,5 +689,39 @@ describe('AUDIT-2026-12-07 #9 · offside as the coach wants it', () => {
     expect(toDrillSpec(DrillResponse.parse({ ...ANSWER, drill: { ...ANSWER.drill, offside: 'Off' } }).drill).offside).toBe(false)
     expect(toDrillSpec(DrillResponse.parse({ ...ANSWER, drill: { ...ANSWER.drill, offside: 'on' } }).drill).offside).toBe(true)
     expect(SYSTEM).toMatch(/"offside" \(drill\)/)
+  })
+})
+
+describe('FOOTBALL-V2 · cross, cover, block and the problem reach the engine (Brazilian coach, blind review, Dec 2026)', () => {
+  it('the new acts are read into the engine’s acts; the problem is passed on', () => {
+    const answer = structuredClone(ANSWER)
+    answer.drill.problem = 'pressTogether' as never
+    answer.drill.beats.push({ note: 'Press, cover, block', acts: [
+      { do: 'press', by: 'away:1', to: 'home:2', type: 'auto', kind: 'none', start: 'beat' },
+      { do: 'Cover', by: 'away:2', to: 'away:1', type: 'auto', kind: 'none', start: 'beat' },
+      { do: 'block', by: 'away:3', to: 'home:3', type: 'auto', kind: 'none', start: 'beat' },
+    ] } as never)
+    answer.drill.beats.push({ note: 'Deliver it', acts: [
+      { do: 'cross', by: 'home:1', to: 'home:2', type: 'auto', kind: 'none', start: 'beat' },
+      { do: 'run', by: 'home:3', to: 'farPost', type: 'auto', kind: 'none', start: 'pass' },
+    ] } as never)
+    const spec = toDrillSpec(DrillResponse.parse(answer).drill)
+    expect(spec.problem).toBe('pressTogether')
+    expect(spec.phases[1].acts).toEqual([
+      { do: 'press', by: 'away:1', on: 'home:2' },
+      { do: 'cover', by: 'away:2', on: 'away:1' },
+      { do: 'block', by: 'away:3', on: 'home:3' },
+    ])
+    expect(spec.phases[2].acts).toEqual([{ do: 'cross', by: 'home:1', to: 'home:2' }, { do: 'run', by: 'home:3', to: 'farPost', start: 'pass' }])
+  })
+
+  it('the prompt teaches the new words, the cycle and up to 6 beats', () => {
+    for (const w of ['- cross:', '- cover:', '- block:', 'nearPost', 'leftHalf', 'Beats (drill.beats, 1-6)', 'tackle or intercept']) expect(SYSTEM).toContain(w)
+    expect(PROMPT_VERSION).toBe('dg-2026-12-14a')
+  })
+
+  it('the response schema offers the new acts', () => {
+    const acts = (DRILL_RESPONSE_SCHEMA as { properties: { drill: { properties: { beats: { items: { properties: { acts: { items: { properties: { do: { enum: string[] } } } } } } } } } } }).properties.drill.properties.beats.items.properties.acts.items.properties.do.enum
+    expect(acts).toEqual(expect.arrayContaining(['cross', 'cover', 'block']))
   })
 })

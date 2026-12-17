@@ -19,7 +19,8 @@ import { MOMENTS, PROBLEM_IDS } from './drillgen.library.js'
 
 export const FAMILIES = ['rondo', 'possession', 'smallSided', 'oneVone', 'finishing'] as const
 export const GOALS = ['none', 'mini', 'small', 'big'] as const
-export const ACTS = ['pass', 'carry', 'run', 'press', 'shoot', 'tackle', 'intercept'] as const
+// FOOTBALL-V2 (14 Dec 2026): cross, cover and block (brief: tacticoach-frontend/docs/briefs/2026-12-14-ai-football-behaviour.md).
+export const ACTS = ['pass', 'cross', 'carry', 'run', 'press', 'cover', 'block', 'shoot', 'tackle', 'intercept'] as const
 export const PASS_TYPES = ['auto', 'feet', 'space', 'driven', 'lofted'] as const
 export const RUN_KINDS = ['none', 'support', 'space', 'overlap', 'recover'] as const
 export const RUN_STARTS = ['beat', 'pass', 'touch'] as const
@@ -44,7 +45,7 @@ const obj = (properties: Record<string, unknown>) => ({
 const ACT_SCHEMA = obj({
   do: enumOf(ACTS),
   by: str,
-  /** pass: the receiver · carry/run: a zone or a player · press/tackle: the opponent · shoot/intercept: "" */
+  /** pass/cross: the receiver · carry: a zone · run: a zone, a box spot or a player · press/tackle/block: the opponent · cover: the team-mate pressing · shoot/intercept: "" */
   to: str,
   type: enumOf(PASS_TYPES),
   kind: enumOf(RUN_KINDS),
@@ -162,6 +163,8 @@ export interface DrillSpecOut {
   counter?: Exclude<(typeof COUNTERS)[number], 'none'>
   reset?: string
   offside?: boolean
+  /** FOOTBALL-V2: the library problem; the engine's team shapes and purpose checks switch on with it. */
+  problem?: string
   phases: { acts: Record<string, string | undefined>[]; note?: string; focus?: string; question?: string }[]
 }
 
@@ -189,6 +192,10 @@ export function toDrillSpec(d: DrillResponse['drill']): DrillSpecOut {
           // DRILLGEN-8: winning the ball
           case 'tackle': return { do: 'tackle', by: norm(a.by), on: norm(a.to) }
           case 'intercept': return { do: 'intercept', by: norm(a.by) }
+          // FOOTBALL-V2
+          case 'cross': return { do: 'cross', by: norm(a.by), to: norm(a.to) }
+          case 'cover': return { do: 'cover', by: norm(a.by), on: norm(a.to) }
+          case 'block': return { do: 'block', by: norm(a.by), on: norm(a.to) }
         }
       }),
       ...(b.note.trim() ? { note: b.note.trim().slice(0, 80) } : {}),
@@ -200,5 +207,6 @@ export function toDrillSpec(d: DrillResponse['drill']): DrillSpecOut {
     ...(d.counter && d.counter !== 'none' ? { counter: d.counter } : {}),
     ...(d.reset?.trim() ? { reset: d.reset.trim().slice(0, 80) } : {}),
     ...(d.offside === 'on' ? { offside: true } : d.offside === 'off' ? { offside: false } : {}),
+    ...(d.problem ? { problem: d.problem } : {}),
   }
 }

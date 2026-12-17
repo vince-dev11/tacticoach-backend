@@ -293,3 +293,54 @@ Nothing to do until the owner decides to try it there: leave `DRILLGEN_ENABLED` 
 API: `tests/drillgen.test.ts` (25) and the full suite (103 files, 1,607 tests), typecheck clean. Web: `drillgen`, `drillgenEval`, `drillgenClient`, `drillgenLab`, `drillgenLabOff`, plus `noHardcodedCopy`, `adminControlsThemed`, the admin tests and `templateBeats`; typecheck and eslint clean. Checked in a browser with a mocked API: the lab generates, shows the result, and opens the drill on the board.
 
 **Not tested against a real model:** no provider key is available in the sandbox. The provider request shapes follow each provider's docs (read 1 Dec 2026); the first real run of the bake-off is the check.
+
+## AI drills that behave like football (FOOTBALL-V2, 14 Dec 2026, the Brazilian coach's blind review)
+
+Brief: `tacticoach-frontend/docs/briefs/2026-12-14-ai-football-behaviour.md`.
+
+**API changes**
+
+- **Prompt `dg-2026-12-14a`:**
+  - new acts: `cross`, `cover`, `block`;
+  - half-space lanes (`leftHalf`, `rightHalf`) and box spots (`nearPost`, `farPost`, `penaltySpot`, `edgeOfBox`);
+  - up to 6 beats;
+  - every drill must show its problem (a press plus cover or block; an overlap; a cross) and an outcome (the ball won, or a shot);
+  - the rondo example now ends with the ball won.
+- **Schema:** the new acts; `problem` passed to the engine (`toDrillSpec`). The problem switches on the team shapes and the purpose checks.
+- **`DEFAULT_MAX_OUTPUT` 4000 → 6000.** The wing-attack drill wrote about 4,900 tokens and was cut off three times; the coach saw only "the AI could not answer". Only the tokens written are paid for.
+- **A provider error is logged with its reason** (`PROVIDER: …` in `ai_generations.issues`).
+
+**Web engine** (only for drills that carry `problem`; older drills keep their board):
+
+- teams start in a real shape;
+- goal-side marking;
+- the shape slides with the ball;
+- pass and move;
+- rondo players shuffle along their line;
+- crosses with box runs;
+- cover and block;
+- purpose checks.
+
+**The coach's 3 requests on the new prompt** (`br-v8-*` in the corpus):
+
+- All 3 were ready first time, with no repair.
+- Every shape and animation check passes.
+- The videos are in `TACTICAL_COACH/02_Marketing/Coach_Review_Brasil_v8_2026-12` (not sent yet).
+
+**Cost per drill:**
+
+| Drill | Cost |
+|---|---|
+| Rondo (first call, cache cold) | $0.0024 |
+| 4v4 | $0.0017 |
+| Wing attack (4,869 tokens out) | $0.0026 |
+
+That is about 0.2p per drill, inside the 0.5p planned.
+
+**Tests:**
+
+- web: `drillgenShape.test.ts` (29), all 204 drillgen, sheet and AI tests;
+- API: `drillgen.test.ts` (64);
+- `--self-check`: 3/3 prompt examples pass.
+
+Typecheck and eslint are clean in both repos.

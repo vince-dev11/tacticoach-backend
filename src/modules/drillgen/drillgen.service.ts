@@ -126,7 +126,7 @@ export async function generateDrill(userId: number, input: GenerateIn, deps: Gen
   try {
     res = await callModel({ provider, model, system: SYSTEM, turns, schema: DRILL_RESPONSE_SCHEMA, fetchImpl: deps.fetchImpl })
   } catch (err) {
-    await log('error', { input: 0, cached: 0, cacheWrite: 0, output: 0 }, null, 0, err instanceof DrillgenProviderError ? 'PROVIDER' : 'CRASH')
+    await log('error', { input: 0, cached: 0, cacheWrite: 0, output: 0 }, null, 0, err instanceof DrillgenProviderError ? `PROVIDER: ${err.message}`.slice(0, 200) : 'CRASH')
     throw err
   }
   const cost = costMicroUsd(res.model, res.usage)
