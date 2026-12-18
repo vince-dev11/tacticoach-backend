@@ -104,7 +104,11 @@ async function main() {
   const rows: Row[] = []
   for (const r of list) {
     const reqLang = r.lang === 'mixed' || r.lang === 'en' ? COUNTRY_LANG[r.ctx.country] ?? 'en' : (r.lang as DrillgenLang)
-    const input = { prompt: r.prompt, lang: reqLang, ctx: { country: r.ctx.country, format: r.ctx.format, age: r.ctx.age } }
+    // AI-REVIEW-1218-4: tonight's numbers, when the request carries them, go to
+    // the AI AND to the engine's checks (NUMBERS, NUMBERS_GK), as in the app.
+    const nums = r.ctx as { outfield?: number; gk?: number }
+    const coach = nums.outfield != null && nums.gk != null ? { outfield: nums.outfield, gk: nums.gk } : undefined
+    const input = { prompt: r.prompt, lang: reqLang, ctx: { country: r.ctx.country, format: r.ctx.format, age: r.ctx.age, ...(coach ?? {}) } }
     const row: Row = { id: r.id, lang: r.lang, split: r.split, outcome: 'error', firstPass: null, finalOk: null, repaired: false, intent: null, misses: [], askRecall: null, askPrecision: null, codes: [], costMicro: 0, ms: 0 }
     const wantAsk = 'ask' in r.expect ? (r.expect.ask as string[]) : null
     try {
@@ -122,7 +126,7 @@ async function main() {
         row.outcome = 'invalid'
       } else {
         row.outcome = 'drill'
-        let check = engine.buildDrill(out.spec)
+        let check = engine.buildDrill(out.spec, coach)
         row.firstPass = check.ok
         if (!check.ok) {
           const issues = check.issues.filter((i) => i.severity === 'error').map(({ code, msg, phase }) => ({ code, msg, phase }))
@@ -131,7 +135,7 @@ async function main() {
           row.repaired = true
           row.costMicro += fixed.meta.costMicroUsd ?? 0
           row.ms += fixed.meta.ms
-          if (fixed.status === 'ready') { out = fixed; check = engine.buildDrill(fixed.spec) }
+          if (fixed.status === 'ready') { out = fixed; check = engine.buildDrill(fixed.spec, coach) }
         }
         row.finalOk = check.ok
         if (wantAsk) { row.askRecall = 0; row.askPrecision = 1; row.misses.push('drew a drill instead of asking') }

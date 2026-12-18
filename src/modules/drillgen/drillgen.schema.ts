@@ -102,6 +102,12 @@ const ci = <T extends readonly [string, ...string[]]>(values: T) =>
     return hit as T[number]
   })
 
+// AI-REVIEW-1218-3: words a little too long are trimmed, not a reason to
+// throw the whole drill away (a 125-character title or a fifth coaching point
+// made the answer "unreadable" — a paid call for nothing).
+const cut = (n: number) => z.string().transform((v) => v.trim().slice(0, n))
+const upTo = <T extends z.ZodTypeAny>(item: T, n: number) => z.array(item).transform((v) => v.slice(0, n))
+
 const Act = z.object({
   do: ci(ACTS),
   by: z.string(),
@@ -113,8 +119,8 @@ const Act = z.object({
 
 export const DrillResponse = z.object({
   status: ci(['ready', 'ask'] as const),
-  questions: z.array(z.object({ field: ci(ASK_FIELDS), text: z.string().max(200), options: z.array(z.string().max(60)).max(6) })).max(3),
-  assumed: z.array(z.string().max(160)).max(8),
+  questions: upTo(z.object({ field: ci(ASK_FIELDS), text: cut(200), options: upTo(cut(60), 6) }), 3),
+  assumed: upTo(cut(160), 8),
   drill: z.object({
     moment: ci(MOMENTS).optional(),
     problem: ci(PROBLEM_IDS).optional(),
@@ -128,23 +134,23 @@ export const DrillResponse = z.object({
     goals: ci(GOALS),
     ball: z.string(),
     // DRILLGEN-7 step 3. Defaults keep an answer without them readable.
-    marks: z.array(ci(MARKS)).max(4).default([]),
+    marks: upTo(ci(MARKS), 4).default([]),
     purpose: z.string().default(''),
     counter: ci(COUNTERS).default('none'),
     reset: z.string().default(''),
     offside: ci(OFFSIDE).default('auto'),
-    beats: z.array(z.object({ note: z.string(), focus: z.string().default(''), question: z.string().max(200).default(''), acts: z.array(Act) })),
+    beats: z.array(z.object({ note: z.string(), focus: z.string().default(''), question: cut(200).default(''), acts: z.array(Act) })),
   }),
   sheet: z.object({
-    title: z.string().max(120),
-    objective: z.string().max(400),
-    organisation: z.string().max(800),
-    coachingPoints: z.array(z.string().max(200)).max(4),
-    progression: z.string().max(400),
-    regression: z.string().max(400),
+    title: cut(120),
+    objective: cut(400),
+    organisation: cut(800),
+    coachingPoints: upTo(cut(200), 4),
+    progression: cut(400),
+    regression: cut(400),
     // DRILLGEN-11. Defaults keep an older answer readable.
-    rules: z.array(z.string().max(200)).max(5).default([]),
-    success: z.string().max(200).default(''),
+    rules: upTo(cut(200), 5).default([]),
+    success: cut(200).default(''),
   }),
 })
 export type DrillResponse = z.infer<typeof DrillResponse>

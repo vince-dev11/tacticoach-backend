@@ -26,7 +26,8 @@ export const AI_TRIAL_CREDITS = 15
 
 /** Monthly AI credits by plan slug. `null` = not counted (the owner). */
 export const AI_MONTHLY_CREDITS: Record<string, number | null> = {
-  basic: 10,
+  // AI-CREDITS-2 (owner, 18 Dec 2026): 20 (was 10) — two sessions a week without running dry.
+  basic: 20,
   pro: 100,
   'pro-ai': 100,
   // Club: per coach seat, each coach their own (pooling is a later step).
@@ -39,8 +40,12 @@ export const AI_MONTHLY_CREDITS: Record<string, number | null> = {
   owner: null,
 }
 
-/** On sale later (phase B): shown on the pricing page only. Pence, VAT included. */
-export const AI_ADDON = { slug: 'ai-coach', pricePence: 399, credits: 300 } as const
+/**
+ * On sale later (phase B): shown on the pricing page only. Pence, VAT included.
+ * AI-CREDITS-2 (owner, 18 Dec 2026): the "AI Coach" monthly add-on (£3.99 for
+ * 300) is dropped — thin margin after Paddle's fixed fee, and Pro's 100 a month
+ * plus a pack covers a busy month.
+ */
 export const AI_PACKS = [
   { pricePence: 1000, credits: 150 },
   { pricePence: 2000, credits: 350 },

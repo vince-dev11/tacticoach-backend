@@ -511,7 +511,7 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
   it('trial 15 in total, Basic 10, Pro 100, Club 75 a coach, a month; nothing without access; the owner is not counted', () => {
     expect(allowanceFor(on('free'))).toEqual({ allowance: AI_TRIAL_CREDITS, period: 'trial' })
     expect(AI_TRIAL_CREDITS).toBe(15)
-    expect(allowanceFor(on('basic'))).toEqual({ allowance: 10, period: 'month' })
+    expect(allowanceFor(on('basic'))).toEqual({ allowance: 20, period: 'month' })
     expect(allowanceFor(on('pro'))).toEqual({ allowance: 100, period: 'month' })
     for (const club of ['club-5', 'club-10', 'club-20']) expect(allowanceFor(on(club))).toEqual({ allowance: 75, period: 'month' })
     expect(allowanceFor(on('pro', false))).toEqual({ allowance: 0, period: 'none' })
@@ -523,7 +523,7 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     getEntitlements.mockResolvedValue(on('basic'))
     dbMock.aiGeneration.count.mockResolvedValueOnce(4 as never).mockResolvedValueOnce(0 as never)
     const c = await aiCredits(1, { owner: false, tester: false }, new Date('2026-12-15T10:00:00Z'))
-    expect(c).toEqual({ cost: 1, allowance: 10, used: 4, left: 6, period: 'month', resetsAt: '2027-01-01T00:00:00.000Z' })
+    expect(c).toEqual({ cost: 1, allowance: 20, used: 4, left: 16, period: 'month', resetsAt: '2027-01-01T00:00:00.000Z' })
     const where = (dbMock.aiGeneration.count.mock.calls[0][0] as { where: Record<string, unknown> }).where
     expect(where).toEqual({ userId: 1, status: 'ready', repair: false, createdAt: { gte: new Date('2026-12-01T00:00:00Z') } })
   })
@@ -553,12 +553,12 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     vi.stubGlobal('fetch', vi.fn(async () => okResponse(anthropicBody())))
     dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'user', email: 'c@test.dev' } as never)
     getEntitlements.mockResolvedValue(on('basic'))
-    dbMock.aiGeneration.count.mockImplementation((async (a: { where: { outcome?: string } }) => (a.where.outcome ? 0 : 10)) as never)
+    dbMock.aiGeneration.count.mockImplementation((async (a: { where: { outcome?: string } }) => (a.where.outcome ? 0 : 20)) as never)
     const app = await getApp()
     const send = async (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/drillgen/generate', headers: authHeaders(await accessToken()), payload })
     const out = await send({ prompt: '4v2 rondo', lang: 'en', ctx: {} })
     expect(out.statusCode).toBe(402)
-    expect(out.json()).toMatchObject({ code: 'ai_credits_out', credits: { allowance: 10, used: 10, left: 0 } })
+    expect(out.json()).toMatchObject({ code: 'ai_credits_out', credits: { allowance: 20, used: 20, left: 0 } })
     expect(out.json().message).toMatch(/renew on the 1st/)
     dbMock.aiGeneration.findFirst.mockResolvedValue({ id: 41 } as never)
     const repair = await send({ prompt: '4v2 rondo', lang: 'en', ctx: {}, repair: { generationId: 41, previous: {}, issues: [{ code: 'PASS_LANE', msg: 'x' }] } })
@@ -723,5 +723,22 @@ describe('FOOTBALL-V2 · cross, cover, block and the problem reach the engine (B
   it('the response schema offers the new acts', () => {
     const acts = (DRILL_RESPONSE_SCHEMA as { properties: { drill: { properties: { beats: { items: { properties: { acts: { items: { properties: { do: { enum: string[] } } } } } } } } } } }).properties.drill.properties.beats.items.properties.acts.items.properties.do.enum
     expect(acts).toEqual(expect.arrayContaining(['cross', 'cover', 'block']))
+  })
+})
+
+describe('AI-REVIEW-1218-3 · words a little too long are trimmed, not a failed drill', () => {
+  it('a 130-character title, 6 coaching points and 7 rules still read; they are cut to size', () => {
+    const answer = structuredClone(ANSWER)
+    answer.sheet.title = 'T'.repeat(130)
+    answer.sheet.coachingPoints = ['a', 'b', 'c', 'd', 'e', 'f']
+    ;(answer.sheet as { rules?: string[] }).rules = ['1', '2', '3', '4', '5', '6', '7']
+    answer.assumed = Array.from({ length: 10 }, (_, i) => `assumed ${i}`)
+    const r = DrillResponse.safeParse(answer)
+    expect(r.success).toBe(true)
+    if (!r.success) return
+    expect(r.data.sheet.title).toHaveLength(120)
+    expect(r.data.sheet.coachingPoints).toEqual(['a', 'b', 'c', 'd'])
+    expect(r.data.sheet.rules).toHaveLength(5)
+    expect(r.data.assumed).toHaveLength(8)
   })
 })

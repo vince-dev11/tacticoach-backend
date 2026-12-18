@@ -344,3 +344,56 @@ That is about 0.2p per drill, inside the 0.5p planned.
 - `--self-check`: 3/3 prompt examples pass.
 
 Typecheck and eslint are clean in both repos.
+
+## External review fixes (AI-REVIEW-1218, 18 Dec 2026)
+
+Each finding below was checked against the code before it was fixed.
+
+1. **Runs to a box spot were refused** (web, `compile.ts`): `nearPost`, `farPost`, `penaltySpot` and `edgeOfBox` fell through to "run to a team-mate" and failed as QUEUED ("waiting in the line"). The prompt tells the AI to use them, so crossing drills were sent for repair or failed.
+   - Now they are runs to a place.
+   - A later receiver's box run also counts for "where does the ball go next".
+2. **Long AI moments, split into pieces** (web, `splitFrames.ts`, `store.ts`, `aiDraft.ts`):
+   - **The first moment is split too:** the Start positions frame goes in first, because frame 0 is never split.
+   - **Each piece keeps the pass type** (a lofted cross stays lofted) and the stop-and-think question (on the first piece).
+   - **A run timed on the pass keeps its wait** across the pieces.
+   - **Curved runs stay curved,** except where a bend, cut into pieces, would bring two players together. That piece runs straight.
+3. **Words a little too long are trimmed** (API, `drillgen.schema.ts`): before, the whole answer was refused as unreadable. A title over 120 characters, a fifth coaching point, more than 5 rules or 8 assumptions, and the other limits are now cut to size.
+4. **The bake-off script passes tonight's numbers to the AI and to the checks** (`scripts/drillgen-eval.ts`), as the app does, when a request carries them.
+
+**Not changed, on purpose:**
+
+- An `ask` with no questions still returns the AI's best-guess drill.
+- Movement arrows stay off by default.
+
+**Tests:**
+
+- **Web:**
+  - `splitFramesKeep.test.ts` (5, new);
+  - AI-REVIEW-1218-1 in `drillgenShape.test.ts`;
+  - all 253 drillgen, sheet, motion and AI tests;
+  - the editor tests that use splitting or the Start positions frame (153).
+- **API:** `drillgen.test.ts` (65).
+- **`--self-check`:** 3/3.
+- Typecheck and eslint are clean in both repos.
+
+## The website at launch: AI drills and AI drill sheets (AI-SITE, 18 Dec 2026, owner)
+
+**Web only.** Everything here appears only with `VITE_AI_DRILLS=true` in the website build. That is the same switch as the AI part of the pricing page; turn it on when the generator opens to coaches.
+
+- **New page `/ai-football-drills`:** what AI drills and AI drill sheets do, how a drill is made (3 steps), the 4 checks, languages, credits per plan, 6 short answers, and a call to action. Before launch it forwards to the home page.
+  - Structured data: FAQPage and SoftwareApplication JSON-LD.
+- **Home page:** an AI block after the facts strip ("Describe the practice. The AI draws it.") with a link to the new page. Not shown to players or parents.
+- **Why page:** "coming next" becomes "AI drills are here", with a link.
+- **Search and AI assistants:**
+  - The home page title and snippet name the AI drill generator in all 7 languages, both at build time (`localize-html.mjs`) and in the app.
+  - `llms.txt` gains an "AI drills and AI drill sheets" section and the page link.
+  - The page is pre-rendered and added to `sitemap.xml`.
+- **Copy:** `site.ai.*` and `launch.meta_*_ai` in all 7 languages; the en-US overlay is regenerated.
+- **Tests:** `aiSite.test.tsx` (8), `brandClaims` updated. All 684 SEO, landing, copy and locale tests pass; typecheck and eslint are clean.
+- **To preview locally:** put `VITE_AI_DRILLS=true` in the website's `.env.local`, restart the dev server, and open `/ai-football-drills`.
+
+**Update, same day (owner):** the `VITE_AI_DRILLS` switch is removed, because TactiCoach launches with AI.
+- The AI page, the home and Why AI blocks, AI credits on the pricing page and the AI SEO are always on. The sitemap lists `/ai-football-drills`.
+- "AI drills" is linked in the top bar and the footer, in all 7 languages.
+- Delete `VITE_AI_DRILLS` from the server's web `.env`; it does nothing now.
+- Who can make AI drills is still decided by the API (`DRILLGEN_ENABLED` / `DRILLGEN_OPEN`).
