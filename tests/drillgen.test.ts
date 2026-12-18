@@ -13,7 +13,7 @@ import { MOMENTS, PROBLEMS, PROBLEM_IDS } from '../src/modules/drillgen/drillgen
 import { redactNames, summarise, spentToday, UNPRICED_CALL_MICRO } from '../src/modules/drillgen/drillgen.service.js'
 import { resetRepairMemory } from '../src/modules/drillgen/drillgen.routes.js'
 import type { Entitlements } from '../src/lib/entitlements.js'
-import { aiCredits, allowanceFor, AI_TRIAL_CREDITS, FAILED_REFUND_CAP } from '../src/lib/ai-credits.js'
+import { aiCredits, allowanceFor, planHasAi, AI_TRIAL_CREDITS, FAILED_REFUND_CAP } from '../src/lib/ai-credits.js'
 
 // AI-CREDITS: the route asks the coach's plan; tests choose it.
 const getEntitlements = vi.hoisted(() => vi.fn())
@@ -368,6 +368,28 @@ describe('DRILLGEN-2 · the route', () => {
     expect(await get()).toEqual({ enabled: false, allowed: false, owner: false })
   })
 
+  it('AI-ACCESS: once open, Pro and Club get AI; the trial and Basic see it locked with an upgrade; a player never does', async () => {
+    mutableEnv.DRILLGEN_OPEN = 'true'
+    const app = await getApp()
+    const get = async () => (await app.inject({ method: 'GET', url: '/api/drillgen/access', headers: authHeaders(await accessToken()) })).json()
+    caller('coach', 'user')
+    for (const plan of ['free', 'basic']) {
+      getEntitlements.mockResolvedValue(on(plan))
+      expect(await get()).toMatchObject({ enabled: true, allowed: false, upgrade: true })
+      const res = await post(body)
+      expect(res.statusCode).toBe(403)
+      expect(res.json()).toMatchObject({ code: 'ai_needs_pro', message: 'AI drills come with Pro and Club.' })
+    }
+    getEntitlements.mockResolvedValue(on(null, false))
+    expect((await get()).upgrade).toBeFalsy()
+    for (const plan of ['pro', 'club-10']) {
+      getEntitlements.mockResolvedValue(on(plan))
+      expect(await get()).toMatchObject({ enabled: true, allowed: true })
+      expect((await post(body)).statusCode).toBe(200)
+    }
+    mutableEnv.DRILLGEN_OPEN = undefined
+  })
+
   it('Keep / Discard is recorded on the caller’s own generations only', async () => {
     dbMock.aiGeneration.updateMany.mockResolvedValue({ count: 2 } as never)
     const app = await getApp()
@@ -508,10 +530,16 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
   })
   afterEach(() => { mutableEnv.DRILLGEN_OPEN = undefined })
 
-  it('trial 15 in total, Basic 10, Pro 100, Club 75 a coach, a month; nothing without access; the owner is not counted', () => {
-    expect(allowanceFor(on('free'))).toEqual({ allowance: AI_TRIAL_CREDITS, period: 'trial' })
-    expect(AI_TRIAL_CREDITS).toBe(15)
-    expect(allowanceFor(on('basic'))).toEqual({ allowance: 20, period: 'month' })
+  it('AI-ACCESS: no AI on the trial or Basic; Pro 100, Club 75 a coach, a month; nothing without access; the owner is not counted', () => {
+    expect(AI_TRIAL_CREDITS).toBe(0)
+    expect(allowanceFor(on('free')).allowance).toBe(0)
+    expect(allowanceFor(on('basic')).allowance).toBe(0)
+    expect(planHasAi(on('free'))).toBe(false)
+    expect(planHasAi(on('basic'))).toBe(false)
+    expect(planHasAi(on('pro'))).toBe(true)
+    expect(planHasAi(on('club-10'))).toBe(true)
+    expect(planHasAi(on('owner'))).toBe(true)
+    expect(planHasAi(on('pro', false))).toBe(false)
     expect(allowanceFor(on('pro'))).toEqual({ allowance: 100, period: 'month' })
     for (const club of ['club-5', 'club-10', 'club-20']) expect(allowanceFor(on(club))).toEqual({ allowance: 75, period: 'month' })
     expect(allowanceFor(on('pro', false))).toEqual({ allowance: 0, period: 'none' })
@@ -520,10 +548,10 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
   })
 
   it('a month counts drills shown since the 1st (UTC), not repairs or questions; resets on the next 1st', async () => {
-    getEntitlements.mockResolvedValue(on('basic'))
+    getEntitlements.mockResolvedValue(on('pro'))
     dbMock.aiGeneration.count.mockResolvedValueOnce(4 as never).mockResolvedValueOnce(0 as never)
     const c = await aiCredits(1, { owner: false, tester: false }, new Date('2026-12-15T10:00:00Z'))
-    expect(c).toEqual({ cost: 1, allowance: 20, used: 4, left: 16, period: 'month', resetsAt: '2027-01-01T00:00:00.000Z' })
+    expect(c).toEqual({ cost: 1, allowance: 100, used: 4, left: 96, period: 'month', resetsAt: '2027-01-01T00:00:00.000Z' })
     const where = (dbMock.aiGeneration.count.mock.calls[0][0] as { where: Record<string, unknown> }).where
     expect(where).toEqual({ userId: 1, status: 'ready', repair: false, createdAt: { gte: new Date('2026-12-01T00:00:00Z') } })
   })
@@ -539,7 +567,7 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     mutableEnv.DRILLGEN_OPEN = undefined
     getEntitlements.mockResolvedValue(on('free'))
     expect((await aiCredits(1, { owner: false, tester: true })).allowance).toBe(100)
-    expect((await aiCredits(1, { owner: false, tester: false })).allowance).toBe(15)
+    expect((await aiCredits(1, { owner: false, tester: false })).allowance).toBe(0)
   })
 
   it('out of credits: 402 with a clear message and the numbers; a repair still goes through; the owner is never stopped', async () => {
@@ -552,13 +580,13 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     dbMock.squadPlayer.findMany.mockResolvedValue([] as never)
     vi.stubGlobal('fetch', vi.fn(async () => okResponse(anthropicBody())))
     dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'user', email: 'c@test.dev' } as never)
-    getEntitlements.mockResolvedValue(on('basic'))
-    dbMock.aiGeneration.count.mockImplementation((async (a: { where: { outcome?: string } }) => (a.where.outcome ? 0 : 20)) as never)
+    getEntitlements.mockResolvedValue(on('pro'))
+    dbMock.aiGeneration.count.mockImplementation((async (a: { where: { outcome?: string } }) => (a.where.outcome ? 0 : 100)) as never)
     const app = await getApp()
     const send = async (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/drillgen/generate', headers: authHeaders(await accessToken()), payload })
     const out = await send({ prompt: '4v2 rondo', lang: 'en', ctx: {} })
     expect(out.statusCode).toBe(402)
-    expect(out.json()).toMatchObject({ code: 'ai_credits_out', credits: { allowance: 20, used: 20, left: 0 } })
+    expect(out.json()).toMatchObject({ code: 'ai_credits_out', credits: { allowance: 100, used: 100, left: 0 } })
     expect(out.json().message).toMatch(/renew on the 1st/)
     dbMock.aiGeneration.findFirst.mockResolvedValue({ id: 41 } as never)
     const repair = await send({ prompt: '4v2 rondo', lang: 'en', ctx: {}, repair: { generationId: 41, previous: {}, issues: [{ code: 'PASS_LANE', msg: 'x' }] } })

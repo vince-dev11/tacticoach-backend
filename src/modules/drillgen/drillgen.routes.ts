@@ -94,7 +94,11 @@ export async function drillgenRoutes(app: FastifyInstance) {
     }
     const userId = (request.user as { sub: number }).sub
     const access = await drillgenAccess(userId)
-    if (!access.allowed) return reply.status(403).send({ statusCode: 403, error: 'Forbidden', message: 'The AI drill generator is in testing.' })
+    if (!access.allowed) {
+      return reply.status(403).send(access.upgrade
+        ? { statusCode: 403, error: 'Forbidden', code: 'ai_needs_pro', message: 'AI drills come with Pro and Club.' }
+        : { statusCode: 403, error: 'Forbidden', message: 'The AI drill generator is in testing.' })
+    }
     const body = Body.parse(request.body)
     // SEC-2026-12-03 (S1): a repair is free only for the caller's own recent first
     // answer, once. Anything else is refused before it reaches the AI.
@@ -150,7 +154,7 @@ export async function drillgenRoutes(app: FastifyInstance) {
     if (env.DRILLGEN_ENABLED !== 'true') return { enabled: false, allowed: false, owner: false }
     const userId = (request.user as { sub: number }).sub
     const a = await drillgenAccess(userId)
-    if (!a.allowed) return { enabled: true, allowed: false, owner: a.owner }
+    if (!a.allowed) return { enabled: true, allowed: false, owner: a.owner, ...(a.upgrade ? { upgrade: true } : {}) }
     return { enabled: true, allowed: true, owner: a.owner, credits: await aiCredits(userId, a) }
   })
 

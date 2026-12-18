@@ -397,3 +397,26 @@ Each finding below was checked against the code before it was fixed.
 - "AI drills" is linked in the top bar and the footer, in all 7 languages.
 - Delete `VITE_AI_DRILLS` from the server's web `.env`; it does nothing now.
 - Who can make AI drills is still decided by the API (`DRILLGEN_ENABLED` / `DRILLGEN_OPEN`).
+
+## Prices always shown (18 Dec 2026, owner)
+
+**Web only.** The `VITE_SHOW_PRICES` switch is removed: the pricing section, the Pricing link (top bar and footer) and the prices in `llms.txt` are always on, and the "launching soon" strip is gone.
+- Delete `VITE_SHOW_PRICES` from the server's web `.env`; it does nothing now.
+
+## Who gets AI drills: Pro and Club only (AI-ACCESS, 18 Dec 2026, owner)
+
+**API and web.** AI drills are not for every account.
+- **Pro:** 100 a month. **Club:** 75 a month per coach. **Owner:** unlimited.
+- **Free trial and Basic:** no AI. They see the AI button locked with a "Pro" tag; a tap opens the Pro upgrade. Players and parents never see it.
+- **API:**
+  - `AI_TRIAL_CREDITS = 0` and Basic 0 (`lib/ai-credits.ts`); new `planHasAi`.
+  - Once `DRILLGEN_OPEN=true`, `/generate` refuses a plan without AI with 403 `ai_needs_pro`, and `/access` returns `upgrade: true`. The owner and `DRILLGEN_TESTERS` are unchanged.
+- **Web:**
+  - The board's and the drill sheet's AI buttons show locked for `upgrade`. A typed `?ai=new` link does not open the dialog without access.
+  - The pricing cards: an AI line on Pro and Club only.
+  - The AI page, its FAQ and `llms.txt` say "Pro and Club; the trial and Basic don't include them", in all 7 languages. The AI button's tip loses "(testing)".
+- **At launch:** set `DRILLGEN_OPEN=true` (with `DRILLGEN_ENABLED=true`) in the API `.env` and restart.
+- **Tests:**
+  - API `drillgen.test.ts`: 66 pass.
+  - Web: 725 pass (AI board and sheet buttons, pricing, AI page, locales, landing).
+  - `tsc -b` and eslint are clean.

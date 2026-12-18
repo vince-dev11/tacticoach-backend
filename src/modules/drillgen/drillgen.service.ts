@@ -6,6 +6,8 @@
 import { db } from '../../config/database.js'
 import { env } from '../../config/env.js'
 import { captureError } from '../../lib/observability.js'
+import { planHasAi } from '../../lib/ai-credits.js'
+import { getEntitlements } from '../../lib/entitlements.js'
 import { costMicroUsd } from './drillgen.pricing.js'
 import { PROMPT_VERSION, SYSTEM, repairMessage, userMessage, type RepairIn, type RequestIn } from './drillgen.prompt.js'
 import { callModel, DrillgenProviderError, type ProviderName, type Turn, type Usage } from './drillgen.providers.js'
@@ -145,13 +147,23 @@ export async function generateDrill(userId: number, input: GenerateIn, deps: Gen
 
 // ── Who may use it, and the owner's numbers ──────────────────────────────────
 
-/** Testing (owner, 1 Dec 2026): the owner, the listed test coaches, or everyone once DRILLGEN_OPEN is on. */
-export async function drillgenAccess(userId: number): Promise<{ allowed: boolean; owner: boolean; tester: boolean }> {
+/**
+ * Who may use it: the owner and the listed test coaches always; once
+ * DRILLGEN_OPEN is on, coaches whose plan includes AI drills — Pro and Club
+ * (AI-ACCESS, owner, 18 Dec 2026: "AI should not show to all users").
+ * `upgrade`: a coach whose plan has no AI (trial, Basic) — the app shows the
+ * AI button locked with an upgrade prompt. Never for players or parents.
+ */
+export async function drillgenAccess(userId: number): Promise<{ allowed: boolean; owner: boolean; tester: boolean; upgrade: boolean }> {
   const me = await db.user.findUnique({ where: { id: userId }, select: { role: true, email: true } })
   const owner = me?.role === 'owner'
   const testers = (env.DRILLGEN_TESTERS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
   const tester = !!me?.email && testers.includes(me.email.toLowerCase())
-  return { allowed: owner || tester || env.DRILLGEN_OPEN === 'true', owner, tester }
+  if (owner || tester) return { allowed: true, owner, tester, upgrade: false }
+  if (env.DRILLGEN_OPEN !== 'true') return { allowed: false, owner, tester, upgrade: false }
+  const ent = await getEntitlements(userId)
+  if (planHasAi(ent)) return { allowed: true, owner, tester, upgrade: false }
+  return { allowed: false, owner, tester, upgrade: !!ent.editorAccess }
 }
 
 /** What a non-owner sees of the meta: no tokens, no cost (owner, 1 Dec 2026). */

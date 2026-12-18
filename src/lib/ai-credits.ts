@@ -21,13 +21,17 @@ import { getEntitlements, type Entitlements } from './entitlements.js'
 export const AI_JOB_COST = { drill: 1 } as const
 export type AiJob = keyof typeof AI_JOB_COST
 
-/** The free trial's allowance, for its whole 14 days. */
-export const AI_TRIAL_CREDITS = 15
+/**
+ * AI-ACCESS (owner, 18 Dec 2026: "AI should not show to all users" → Pro and
+ * Club only). The free trial and Basic have no AI drills; the button shows
+ * there locked, with an upgrade prompt.
+ */
+export const AI_TRIAL_CREDITS = 0
 
 /** Monthly AI credits by plan slug. `null` = not counted (the owner). */
 export const AI_MONTHLY_CREDITS: Record<string, number | null> = {
-  // AI-CREDITS-2 (owner, 18 Dec 2026): 20 (was 10) — two sessions a week without running dry.
-  basic: 20,
+  // AI-ACCESS (owner, 18 Dec 2026): Pro and Club only (was 20, before that 10).
+  basic: 0,
   pro: 100,
   'pro-ai': 100,
   // Club: per coach seat, each coach their own (pooling is a later step).
@@ -73,6 +77,12 @@ function monthStart(now: Date): Date {
 }
 function nextMonthStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+}
+
+/** AI-ACCESS: does this plan include AI drills at all? (Pro, Club and the owner.) */
+export function planHasAi(ent: Entitlements): boolean {
+  const { allowance } = allowanceFor(ent)
+  return allowance === null || allowance > 0
 }
 
 /** The allowance a plan gives (pure, for tests and the pricing page). */
