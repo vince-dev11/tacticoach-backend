@@ -56,8 +56,8 @@ describe('what Basic includes', () => {
     expect(can(ent('basic'), 'draft_ebooks')).toBe(true)
   })
 
-  it('caps squads at one and video at ten a month', () => {
-    expect(limitsFor(ent('basic'))).toMatchObject({ squads: 1, videoExports: 10 })
+  it('caps squads at one; videos are unlimited (VIDEO-UNLIMITED, 18 Dec 2026)', () => {
+    expect(limitsFor(ent('basic'))).toMatchObject({ squads: 1, videoExports: null })
   })
 })
 

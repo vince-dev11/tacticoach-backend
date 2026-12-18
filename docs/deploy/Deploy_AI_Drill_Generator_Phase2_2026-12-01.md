@@ -420,3 +420,26 @@ Each finding below was checked against the code before it was fixed.
   - API `drillgen.test.ts`: 66 pass.
   - Web: 725 pass (AI board and sheet buttons, pricing, AI page, locales, landing).
   - `tsc -b` and eslint are clean.
+
+**Update, same day (AI-ACCESS-2, owner):** AI credits come with **every paid plan**; only the free trial has none.
+- **Credits:** Basic 20 a month (`AI_MONTHLY_CREDITS.basic = 20`), Pro 100, Club 75 per coach. The trial stays at 0.
+- **API:** the refusal is now 403 `ai_needs_plan` ("AI drills come with every paid plan: Basic, Pro and Club.").
+- **Web:**
+  - A trial coach sees the AI buttons locked with a small padlock; a tap opens the "on a paid plan" upgrade.
+  - **Pricing cards rewritten in plain words** in 7 languages. The cards say "AI credits", the trial says "No AI credits", and a new "What is an AI credit?" box explains: 1 credit = 1 AI drill, either animated on the board (downloadable as a video) or a complete drill sheet; credits renew on the 1st.
+  - The AI page, its FAQ and `llms.txt` match. In `llms.txt`, Basic is now described as 4K with the badge (it wrongly said 720p).
+- **Tests:**
+  - API `drillgen.test.ts`: 66 pass.
+  - Web: 741 pass.
+  - `tsc -b` and eslint are clean.
+
+## Basic: unlimited videos, and shorter plan cards (VIDEO-UNLIMITED, 18 Dec 2026, owner)
+
+- **API:** `LIMITS.basic.videoExports` is now `null` (unlimited; it was 10 a month). Basic's videos still carry the TactiCoach badge; Pro's carry the coach's own badge.
+  - Only the trial is metered now (3 videos).
+  - Tests: `plan-limits` and `capabilities` updated; 215 pass across the plan, entitlement, trial and drillgen tests.
+- **Web:**
+  - **Plan cards cut to short lines** in 7 languages; each card is about 40% shorter. The "What is an AI credit?" box is shorter too.
+  - The video upgrade message now says every paid plan downloads unlimited videos.
+  - `llms.txt` is updated.
+- **No migration.** The change applies on the API restart.

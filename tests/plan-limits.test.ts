@@ -118,30 +118,38 @@ describe('the squad cap', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Video: Basic 10 a month at 720p, Pro unlimited HD
+// Video: the trial 3 (a calendar-month meter); Basic and Pro unlimited
+// (VIDEO-UNLIMITED, owner, 18 Dec 2026 — Basic was 10 a month)
 // ---------------------------------------------------------------------------
 
 describe('the monthly video quota', () => {
   const exportsMock = () => mock.videoExport
 
-  it('reports the remaining exports for a Basic coach', async () => {
-    getEntitlements.mockResolvedValue(on('basic'))
-    exportsMock().count.mockResolvedValue(3)
+  it('reports the remaining exports for a coach on the trial', async () => {
+    getEntitlements.mockResolvedValue(on('free'))
+    exportsMock().count.mockResolvedValue(1)
 
     expect(await videoQuota(7)).toMatchObject({
-      limit: 10, used: 3, remaining: 7, allowed: true, hd: false,
+      limit: 3, used: 1, remaining: 2, allowed: true,
     })
   })
 
-  it('allows the tenth and refuses the eleventh', async () => {
+  it('VIDEO-UNLIMITED: Basic downloads unlimited videos, without our meter, still badged (no HD/own badge)', async () => {
+    getEntitlements.mockResolvedValue(on('basic'))
+    exportsMock().count.mockClear()
+    expect(await videoQuota(7)).toMatchObject({ limit: null, remaining: null, allowed: true, hd: false })
+    expect(exportsMock().count).not.toHaveBeenCalled()
+  })
+
+  it('allows the third and refuses the fourth', async () => {
     // The off-by-one that would either give away an extra export every month
     // or charge a coach for one they never got.
-    getEntitlements.mockResolvedValue(on('basic'))
+    getEntitlements.mockResolvedValue(on('free'))
 
-    exportsMock().count.mockResolvedValue(9)
+    exportsMock().count.mockResolvedValue(2)
     expect((await videoQuota(7)).allowed).toBe(true)
 
-    exportsMock().count.mockResolvedValue(10)
+    exportsMock().count.mockResolvedValue(3)
     const spent = await videoQuota(7)
     expect(spent.allowed).toBe(false)
     expect(spent.remaining).toBe(0)
@@ -151,8 +159,8 @@ describe('the monthly video quota', () => {
     // It can overshoot: the ledger is written after a successful upload, and
     // two exports finishing at once both pass the check first. Better to let
     // a coach have an eleventh occasionally than to render "-1 remaining".
-    getEntitlements.mockResolvedValue(on('basic'))
-    exportsMock().count.mockResolvedValue(12)
+    getEntitlements.mockResolvedValue(on('free'))
+    exportsMock().count.mockResolvedValue(5)
 
     expect((await videoQuota(7)).remaining).toBe(0)
   })
@@ -163,7 +171,7 @@ describe('the monthly video quota', () => {
     // time, which is unexplainable at support.
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-03-18T14:00:00Z'))
-    getEntitlements.mockResolvedValue(on('basic'))
+    getEntitlements.mockResolvedValue(on('free'))
     exportsMock().count.mockResolvedValue(2)
 
     await videoQuota(7)
@@ -180,10 +188,10 @@ describe('the monthly video quota', () => {
     // a counter needs a cron job, and a cron job that fails silently bills
     // coaches for exports they did last month.
     vi.useFakeTimers()
-    getEntitlements.mockResolvedValue(on('basic'))
+    getEntitlements.mockResolvedValue(on('free'))
     exportsMock().count.mockImplementation(async (args: any) =>
-      // Ten exports, all on the 28th of February.
-      args.where.createdAt.gte <= new Date('2026-02-28T00:00:00Z') ? 10 : 0,
+      // Three exports, all on the 28th of February.
+      args.where.createdAt.gte <= new Date('2026-02-28T00:00:00Z') ? 3 : 0,
     )
 
     vi.setSystemTime(new Date('2026-02-28T23:00:00Z'))

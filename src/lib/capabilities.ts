@@ -225,7 +225,10 @@ const LIMITS: Record<string, PlanLimits> = {
     drillSheets: 3, books: 1, sessions: 3, seasons: 1, seats: null, feedbackNotes: 5,
   },
   basic: {
-    squads: 1, videoExports: 10, boards: null,
+    // VIDEO-UNLIMITED (owner, 18 Dec 2026): Basic downloads unlimited videos
+    // (was 10 a month). Basic's videos keep the TactiCoach badge; Pro's carry
+    // the coach's own.
+    squads: 1, videoExports: null, boards: null,
     drillSheets: null, books: 3,
     // About a term. Enough that a coach plans a real block of work; short of
     // the full season the planner is built for.

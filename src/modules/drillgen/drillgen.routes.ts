@@ -96,7 +96,7 @@ export async function drillgenRoutes(app: FastifyInstance) {
     const access = await drillgenAccess(userId)
     if (!access.allowed) {
       return reply.status(403).send(access.upgrade
-        ? { statusCode: 403, error: 'Forbidden', code: 'ai_needs_pro', message: 'AI drills come with Pro and Club.' }
+        ? { statusCode: 403, error: 'Forbidden', code: 'ai_needs_plan', message: 'AI drills come with every paid plan: Basic, Pro and Club.' }
         : { statusCode: 403, error: 'Forbidden', message: 'The AI drill generator is in testing.' })
     }
     const body = Body.parse(request.body)

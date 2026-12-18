@@ -22,16 +22,16 @@ export const AI_JOB_COST = { drill: 1 } as const
 export type AiJob = keyof typeof AI_JOB_COST
 
 /**
- * AI-ACCESS (owner, 18 Dec 2026: "AI should not show to all users" → Pro and
- * Club only). The free trial and Basic have no AI drills; the button shows
- * there locked, with an upgrade prompt.
+ * AI-ACCESS (owner, 18 Dec 2026: "AI should not show to all users"). AI
+ * credits come with every paid plan — Basic, Pro and Club; the free trial has
+ * none, and the button shows there locked, with an upgrade prompt.
  */
 export const AI_TRIAL_CREDITS = 0
 
 /** Monthly AI credits by plan slug. `null` = not counted (the owner). */
 export const AI_MONTHLY_CREDITS: Record<string, number | null> = {
-  // AI-ACCESS (owner, 18 Dec 2026): Pro and Club only (was 20, before that 10).
-  basic: 0,
+  // AI-ACCESS-2 (owner, 18 Dec 2026): Basic 20 (paid plans have AI; the trial does not).
+  basic: 20,
   pro: 100,
   'pro-ai': 100,
   // Club: per coach seat, each coach their own (pooling is a later step).

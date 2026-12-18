@@ -368,21 +368,19 @@ describe('DRILLGEN-2 · the route', () => {
     expect(await get()).toEqual({ enabled: false, allowed: false, owner: false })
   })
 
-  it('AI-ACCESS: once open, Pro and Club get AI; the trial and Basic see it locked with an upgrade; a player never does', async () => {
+  it('AI-ACCESS-2: once open, Basic, Pro and Club get AI; the trial sees it locked with an upgrade; a player never does', async () => {
     mutableEnv.DRILLGEN_OPEN = 'true'
     const app = await getApp()
     const get = async () => (await app.inject({ method: 'GET', url: '/api/drillgen/access', headers: authHeaders(await accessToken()) })).json()
     caller('coach', 'user')
-    for (const plan of ['free', 'basic']) {
-      getEntitlements.mockResolvedValue(on(plan))
-      expect(await get()).toMatchObject({ enabled: true, allowed: false, upgrade: true })
-      const res = await post(body)
-      expect(res.statusCode).toBe(403)
-      expect(res.json()).toMatchObject({ code: 'ai_needs_pro', message: 'AI drills come with Pro and Club.' })
-    }
+    getEntitlements.mockResolvedValue(on('free'))
+    expect(await get()).toMatchObject({ enabled: true, allowed: false, upgrade: true })
+    const res = await post(body)
+    expect(res.statusCode).toBe(403)
+    expect(res.json()).toMatchObject({ code: 'ai_needs_plan', message: 'AI drills come with every paid plan: Basic, Pro and Club.' })
     getEntitlements.mockResolvedValue(on(null, false))
     expect((await get()).upgrade).toBeFalsy()
-    for (const plan of ['pro', 'club-10']) {
+    for (const plan of ['basic', 'pro', 'club-10']) {
       getEntitlements.mockResolvedValue(on(plan))
       expect(await get()).toMatchObject({ enabled: true, allowed: true })
       expect((await post(body)).statusCode).toBe(200)
@@ -530,12 +528,12 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
   })
   afterEach(() => { mutableEnv.DRILLGEN_OPEN = undefined })
 
-  it('AI-ACCESS: no AI on the trial or Basic; Pro 100, Club 75 a coach, a month; nothing without access; the owner is not counted', () => {
+  it('AI-ACCESS-2: no AI on the trial; Basic 20, Pro 100, Club 75 a coach, a month; nothing without access; the owner is not counted', () => {
     expect(AI_TRIAL_CREDITS).toBe(0)
     expect(allowanceFor(on('free')).allowance).toBe(0)
-    expect(allowanceFor(on('basic')).allowance).toBe(0)
+    expect(allowanceFor(on('basic'))).toEqual({ allowance: 20, period: 'month' })
     expect(planHasAi(on('free'))).toBe(false)
-    expect(planHasAi(on('basic'))).toBe(false)
+    expect(planHasAi(on('basic'))).toBe(true)
     expect(planHasAi(on('pro'))).toBe(true)
     expect(planHasAi(on('club-10'))).toBe(true)
     expect(planHasAi(on('owner'))).toBe(true)

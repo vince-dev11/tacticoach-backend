@@ -151,7 +151,7 @@ export async function generateDrill(userId: number, input: GenerateIn, deps: Gen
  * Who may use it: the owner and the listed test coaches always; once
  * DRILLGEN_OPEN is on, coaches whose plan includes AI drills — Pro and Club
  * (AI-ACCESS, owner, 18 Dec 2026: "AI should not show to all users").
- * `upgrade`: a coach whose plan has no AI (trial, Basic) — the app shows the
+ * `upgrade`: a coach whose plan has no AI (the free trial) — the app shows the
  * AI button locked with an upgrade prompt. Never for players or parents.
  */
 export async function drillgenAccess(userId: number): Promise<{ allowed: boolean; owner: boolean; tester: boolean; upgrade: boolean }> {
