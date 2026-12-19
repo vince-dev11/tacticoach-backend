@@ -14,7 +14,6 @@
 // the two in step (tests/unit/aiCreditsMatchApi.test.ts in the web repo).
 
 import { db } from '../config/database.js'
-import { env } from '../config/env.js'
 import { getEntitlements, type Entitlements } from './entitlements.js'
 
 /** What each AI job costs, in credits. Only drills exist today. */
@@ -97,20 +96,15 @@ export function allowanceFor(ent: Entitlements): { allowance: number | null; per
 }
 
 /**
- * Where this coach stands. `tester`: while the generator is in testing
- * (DRILLGEN_OPEN not 'true') a listed test coach gets at least Pro's
- * allowance, so testing never stops on a trial or Basic account.
+ * Where this coach stands: the plan's allowance (the owner is not counted).
+ * AI-LIVE (19 Dec 2026): no test-coach list any more — the plan decides.
  */
-export async function aiCredits(userId: number, opts: { owner: boolean; tester: boolean }, now = new Date()): Promise<AiCredits> {
+export async function aiCredits(userId: number, opts: { owner: boolean }, now = new Date()): Promise<AiCredits> {
   const cost = AI_JOB_COST.drill
   if (opts.owner) return { cost, allowance: null, used: 0, left: null, period: 'unlimited', resetsAt: null }
 
   const ent = await getEntitlements(userId)
-  let { allowance, period } = allowanceFor(ent)
-  if (opts.tester && env.DRILLGEN_OPEN !== 'true' && allowance !== null && allowance < (AI_MONTHLY_CREDITS.pro ?? 0)) {
-    allowance = AI_MONTHLY_CREDITS.pro ?? 0
-    period = 'month'
-  }
+  const { allowance, period } = allowanceFor(ent)
   if (allowance === null) return { cost, allowance: null, used: 0, left: null, period, resetsAt: null }
 
   // The trial counts everything since the account began; a plan counts this month.

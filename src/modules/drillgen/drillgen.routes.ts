@@ -4,8 +4,8 @@
 //   200   { status: 'ready', spec, raw, assumed, sheet, meta }
 //       | { status: 'ask', questions, meta }
 //       | { status: 'invalid', message, meta }
-//   404   DRILLGEN_ENABLED is not 'true'
-//   403   not the owner or a listed tester (DRILLGEN_TESTERS) while DRILLGEN_OPEN is not 'true'
+//   403   ai_needs_plan: the coach's plan has no AI (the free trial) — AI-LIVE, 19 Dec 2026:
+//         always on, no DRILLGEN_ENABLED / DRILLGEN_OPEN switches
 //   402   ai_credits_out: the coach's AI credits for this period are used up
 //         (a repair round is never refused: it is part of the drill already paid for)
 //   503   the daily AI spend cap is reached, or the provider failed
@@ -89,15 +89,12 @@ export async function drillgenRoutes(app: FastifyInstance) {
       },
     },
   }, async (request, reply) => {
-    if (env.DRILLGEN_ENABLED !== 'true') {
-      return reply.status(404).send({ statusCode: 404, error: 'Not Found', message: 'Not found' })
-    }
     const userId = (request.user as { sub: number }).sub
     const access = await drillgenAccess(userId)
     if (!access.allowed) {
       return reply.status(403).send(access.upgrade
         ? { statusCode: 403, error: 'Forbidden', code: 'ai_needs_plan', message: 'AI drills come with every paid plan: Basic, Pro and Club.' }
-        : { statusCode: 403, error: 'Forbidden', message: 'The AI drill generator is in testing.' })
+        : { statusCode: 403, error: 'Forbidden', message: 'AI drills come with every paid plan.' })
     }
     const body = Body.parse(request.body)
     // SEC-2026-12-03 (S1): a repair is free only for the caller's own recent first
@@ -151,7 +148,6 @@ export async function drillgenRoutes(app: FastifyInstance) {
   })
 
   app.get('/access', { preHandler: authGuard }, async (request) => {
-    if (env.DRILLGEN_ENABLED !== 'true') return { enabled: false, allowed: false, owner: false }
     const userId = (request.user as { sub: number }).sub
     const a = await drillgenAccess(userId)
     if (!a.allowed) return { enabled: true, allowed: false, owner: a.owner, ...(a.upgrade ? { upgrade: true } : {}) }

@@ -443,3 +443,19 @@ Each finding below was checked against the code before it was fixed.
   - The video upgrade message now says every paid plan downloads unlimited videos.
   - `llms.txt` is updated.
 - **No migration.** The change applies on the API restart.
+
+## AI always on: switches removed (AI-LIVE, 19 Dec 2026, owner)
+
+- **The two switches are gone.** `DRILLGEN_ENABLED` and `DRILLGEN_OPEN` are removed from the code and from `.env.example`. The generator is always on.
+- **Who can use it is decided by the plan:**
+  - Basic, Pro and Club: yes.
+  - Free trial: sees the button locked, and the API refuses with 403 `ai_needs_plan`.
+  - Players and parents: never.
+  - The owner, and the emails in `DRILLGEN_TESTERS`, always (testers get at least Pro's credits).
+- **What the server still needs:** `ANTHROPIC_API_KEY`, plus `DRILLGEN_PROVIDER` and `DRILLGEN_MODEL` (defaults: anthropic, claude-haiku-5-5). Without a key the button shows, but the AI answers "busy".
+- **Server `.env`:** delete `DRILLGEN_ENABLED` and `DRILLGEN_OPEN`; they do nothing now.
+- **Tests:** `drillgen.test.ts`, 65 pass; typecheck is clean.
+- **Update, same day:** `DRILLGEN_TESTERS` is removed too.
+  - AI access is decided only by the plan; the owner always has it.
+  - To let someone try AI drills, give them a Basic, Pro or Club plan.
+  - Delete `DRILLGEN_TESTERS` from the server `.env`.

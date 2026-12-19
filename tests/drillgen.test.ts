@@ -319,8 +319,6 @@ describe('DRILLGEN-2 · the route', () => {
   const body = { prompt: '4v2 rondo, 12x12', lang: 'en', ctx: { outfield: 6, gk: 0 } }
 
   beforeEach(() => {
-    mutableEnv.DRILLGEN_ENABLED = 'true'
-    mutableEnv.DRILLGEN_OPEN = undefined
     mutableEnv.DRILLGEN_PROVIDER = 'anthropic'
     mutableEnv.DRILLGEN_MODEL = 'claude-haiku-5-5'
     mutableEnv.ANTHROPIC_API_KEY = 'test-anthropic'
@@ -335,27 +333,25 @@ describe('DRILLGEN-2 · the route', () => {
   })
   afterEach(() => {
     vi.unstubAllGlobals()
-    mutableEnv.DRILLGEN_ENABLED = undefined
-    mutableEnv.DRILLGEN_TESTERS = undefined
     mutableEnv.ANTHROPIC_API_KEY = undefined
   })
 
-  it('testing: listed test coaches may use it; others not', async () => {
-    caller('coach', 'user', 'Tester@Club.com')
+  it('AI-LIVE: no test-coach list — a coach on the trial is refused even if DRILLGEN_TESTERS names them', async () => {
+    getEntitlements.mockResolvedValue(on('free'))
+    caller('coach', 'user', 'tester@club.com')
+    mutableEnv.DRILLGEN_TESTERS = 'tester@club.com'
     expect((await post(body)).statusCode).toBe(403)
-    mutableEnv.DRILLGEN_TESTERS = 'someone@else.com, tester@club.com'
-    expect((await post(body)).statusCode).toBe(200)
+    mutableEnv.DRILLGEN_TESTERS = undefined
   })
 
-  it('tokens and cost are the owner’s only: a tester gets the drill and the generation id, nothing else', async () => {
+  it('tokens and cost are the owner’s only: a coach gets the drill and the generation id, nothing else', async () => {
     dbMock.aiGeneration.create.mockResolvedValue({ id: 77 } as never)
     const owner = (await post(body)).json()
     expect(owner.meta).toMatchObject({ generationId: 77, costMicroUsd: 426, model: 'claude-haiku-5-5' })
-    caller('coach', 'user', 'tester@club.com')
-    mutableEnv.DRILLGEN_TESTERS = 'tester@club.com'
-    const tester = (await post(body)).json()
-    expect(tester.status).toBe('ready')
-    expect(tester.meta).toEqual({ generationId: 77 })
+    caller('coach', 'user', 'coach@club.com')
+    const coach = (await post(body)).json()
+    expect(coach.status).toBe('ready')
+    expect(coach.meta).toEqual({ generationId: 77 })
   })
 
   it('/access tells the board whether to show the AI button', async () => {
@@ -363,13 +359,11 @@ describe('DRILLGEN-2 · the route', () => {
     const get = async () => (await app.inject({ method: 'GET', url: '/api/drillgen/access', headers: authHeaders(await accessToken()) })).json()
     expect(await get()).toEqual({ enabled: true, allowed: true, owner: true, credits: { cost: 1, allowance: null, used: 0, left: null, period: 'unlimited', resetsAt: null } })
     caller('coach', 'user')
+    getEntitlements.mockResolvedValue(on(null, false))
     expect(await get()).toEqual({ enabled: true, allowed: false, owner: false })
-    mutableEnv.DRILLGEN_ENABLED = undefined
-    expect(await get()).toEqual({ enabled: false, allowed: false, owner: false })
   })
 
-  it('AI-ACCESS-2: once open, Basic, Pro and Club get AI; the trial sees it locked with an upgrade; a player never does', async () => {
-    mutableEnv.DRILLGEN_OPEN = 'true'
+  it('AI-ACCESS-2 / AI-LIVE: with no switch, Basic, Pro and Club get AI; the trial sees it locked with an upgrade; a player never does', async () => {
     const app = await getApp()
     const get = async () => (await app.inject({ method: 'GET', url: '/api/drillgen/access', headers: authHeaders(await accessToken()) })).json()
     caller('coach', 'user')
@@ -385,7 +379,6 @@ describe('DRILLGEN-2 · the route', () => {
       expect(await get()).toMatchObject({ enabled: true, allowed: true })
       expect((await post(body)).statusCode).toBe(200)
     }
-    mutableEnv.DRILLGEN_OPEN = undefined
   })
 
   it('Keep / Discard is recorded on the caller’s own generations only', async () => {
@@ -410,20 +403,14 @@ describe('DRILLGEN-2 · the route', () => {
     expect((await get()).statusCode).toBe(403)
   })
 
-  it('off unless enabled', async () => {
-    mutableEnv.DRILLGEN_ENABLED = undefined
-    expect((await post(body)).statusCode).toBe(404)
-  })
-
-  it('in testing, only the owner; coaches once it is opened', async () => {
+  it('AI-LIVE (19 Dec 2026): always on — no DRILLGEN_ENABLED / DRILLGEN_OPEN needed for a coach on a paid plan', async () => {
+    mutableEnv.DRILLGEN_OPEN = undefined
     caller('coach', 'user')
-    expect((await post(body)).statusCode).toBe(403)
-    mutableEnv.DRILLGEN_OPEN = 'true'
+    getEntitlements.mockResolvedValue(on('basic'))
     expect((await post(body)).statusCode).toBe(200)
   })
 
   it('players and parents never reach it (the root guard)', async () => {
-    mutableEnv.DRILLGEN_OPEN = 'true'
     caller('player', 'user')
     expect((await post(body)).json().code).toBe('PLAYER_ACCOUNT')
     caller('parent', 'user')
@@ -493,10 +480,9 @@ describe('DRILLGEN-2 · the route', () => {
     const res = await post(body)
     expect(res.statusCode).toBe(503)
     expect(res.json().code).toBe('ai_unavailable')
-    // The owner sees the provider's reason; a tester does not.
+    // The owner sees the provider's reason; a coach does not.
     expect(res.json().detail).toMatch(/provider answered 500: boom/)
-    caller('coach', 'user', 'tester@club.com')
-    mutableEnv.DRILLGEN_TESTERS = 'tester@club.com'
+    caller('coach', 'user', 'coach@club.com')
     expect((await post(body)).json().detail).toBeUndefined()
   })
 
@@ -523,10 +509,8 @@ describe('DRILLGEN-2 · the route', () => {
 
 describe('AI-CREDITS · what each plan includes and where a coach stands', () => {
   beforeEach(() => {
-    mutableEnv.DRILLGEN_OPEN = 'true'
     dbMock.aiGeneration.count.mockResolvedValue(0 as never)
   })
-  afterEach(() => { mutableEnv.DRILLGEN_OPEN = undefined })
 
   it('AI-ACCESS-2: no AI on the trial; Basic 20, Pro 100, Club 75 a coach, a month; nothing without access; the owner is not counted', () => {
     expect(AI_TRIAL_CREDITS).toBe(0)
@@ -548,7 +532,7 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
   it('a month counts drills shown since the 1st (UTC), not repairs or questions; resets on the next 1st', async () => {
     getEntitlements.mockResolvedValue(on('pro'))
     dbMock.aiGeneration.count.mockResolvedValueOnce(4 as never).mockResolvedValueOnce(0 as never)
-    const c = await aiCredits(1, { owner: false, tester: false }, new Date('2026-12-15T10:00:00Z'))
+    const c = await aiCredits(1, { owner: false }, new Date('2026-12-15T10:00:00Z'))
     expect(c).toEqual({ cost: 1, allowance: 100, used: 4, left: 96, period: 'month', resetsAt: '2027-01-01T00:00:00.000Z' })
     const where = (dbMock.aiGeneration.count.mock.calls[0][0] as { where: Record<string, unknown> }).where
     expect(where).toEqual({ userId: 1, status: 'ready', repair: false, createdAt: { gte: new Date('2026-12-01T00:00:00Z') } })
@@ -557,19 +541,16 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
   it('a drill the checks refused after its repair is given back, but only up to the cap', async () => {
     getEntitlements.mockResolvedValue(on('pro'))
     dbMock.aiGeneration.count.mockResolvedValueOnce(40 as never).mockResolvedValueOnce(30 as never)
-    const c = await aiCredits(1, { owner: false, tester: false })
+    const c = await aiCredits(1, { owner: false })
     expect(c.used).toBe(40 - FAILED_REFUND_CAP)
   })
 
-  it('in testing, a listed test coach on the trial gets at least Pro’s allowance', async () => {
-    mutableEnv.DRILLGEN_OPEN = undefined
+  it('the trial has no AI credits; the plan alone decides (no test-coach top-up, AI-LIVE)', async () => {
     getEntitlements.mockResolvedValue(on('free'))
-    expect((await aiCredits(1, { owner: false, tester: true })).allowance).toBe(100)
-    expect((await aiCredits(1, { owner: false, tester: false })).allowance).toBe(0)
+    expect((await aiCredits(1, { owner: false })).allowance).toBe(0)
   })
 
   it('out of credits: 402 with a clear message and the numbers; a repair still goes through; the owner is never stopped', async () => {
-    mutableEnv.DRILLGEN_ENABLED = 'true'
     mutableEnv.DRILLGEN_PROVIDER = 'anthropic'
     mutableEnv.DRILLGEN_MODEL = 'claude-haiku-5-5'
     mutableEnv.ANTHROPIC_API_KEY = 'test-anthropic'
@@ -592,12 +573,10 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'owner', email: 'o@test.dev' } as never)
     expect((await send({ prompt: '4v2 rondo', lang: 'en', ctx: {} })).statusCode).toBe(200)
     vi.unstubAllGlobals()
-    mutableEnv.DRILLGEN_ENABLED = undefined
     mutableEnv.ANTHROPIC_API_KEY = undefined
   })
 
   it('a ready drill comes back with the coach’s credits after it', async () => {
-    mutableEnv.DRILLGEN_ENABLED = 'true'
     mutableEnv.ANTHROPIC_API_KEY = 'test-anthropic'
     mutableEnv.DRILLGEN_PROVIDER = 'anthropic'
     mutableEnv.DRILLGEN_MODEL = 'claude-haiku-5-5'
@@ -612,7 +591,6 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     const res = await app.inject({ method: 'POST', url: '/api/drillgen/generate', headers: authHeaders(await accessToken()), payload: { prompt: '4v2 rondo', lang: 'en', ctx: {} } })
     expect(res.json().credits).toMatchObject({ allowance: 100, used: 3, left: 97, period: 'month' })
     vi.unstubAllGlobals()
-    mutableEnv.DRILLGEN_ENABLED = undefined
     mutableEnv.ANTHROPIC_API_KEY = undefined
   })
 })

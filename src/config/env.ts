@@ -146,14 +146,12 @@ const schema = z.object({
   AI_API_KEY: z.string().optional(),
   AI_MODEL: z.string().optional(),
 
-  // DRILLGEN-2 (1 Dec 2026): the AI drill generator. Off unless
-  // DRILLGEN_ENABLED='true'; then the owner can use it, and coaches only when
-  // DRILLGEN_OPEN='true' as well. Provider and model are settings (bake-off:
-  // anthropic/claude-haiku-5-5, openai/gpt-6-luna, gemini/gemini-3.8-flash).
-  DRILLGEN_ENABLED: blankAsUnset,
-  DRILLGEN_OPEN: blankAsUnset,
-  /** Testing (owner, 1 Dec 2026): coach emails that may use it before it opens, comma-separated. */
-  DRILLGEN_TESTERS: blankAsUnset,
+  // DRILLGEN-2 (1 Dec 2026): the AI drill generator. AI-LIVE (owner, 19 Dec
+  // 2026): always on — the DRILLGEN_ENABLED and DRILLGEN_OPEN switches are
+  // gone; who may use it is the plan (lib/ai-credits.ts planHasAi). Provider
+  // and model are settings (anthropic/claude-haiku-5-5, openai/gpt-6-luna,
+  // gemini/gemini-3.8-flash).
+  // (DRILLGEN_TESTERS was removed on 19 Dec 2026: the plan decides, AI-LIVE.)
   DRILLGEN_PROVIDER: z.enum(['anthropic', 'openai', 'gemini']).default('anthropic'),
   DRILLGEN_MODEL: z.string().default('claude-haiku-5-5'),
   /** Stop generating for the day after this much AI spend (USD), then "busy". */
