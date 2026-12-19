@@ -455,6 +455,25 @@ describe('complimentary plans', () => {
     const paid = await app.inject({ method: 'DELETE', url: '/api/admin/users/5/plan', headers: authHeaders(await accessToken()) })
     expect(paid.statusCode).toBe(409)
   })
+
+  it('AI-SWITCH: the owner switches AI drills on or off per user; never for a player or parent; never by a non-owner', async () => {
+    const app = await getApp()
+    const patch = async (id: number, on: boolean) =>
+      app.inject({ method: 'PATCH', url: `/api/admin/users/${id}/ai`, headers: authHeaders(await accessToken()), payload: { on } })
+    ownerActingOn({ id: 5, accountType: 'coach' })
+    dbMock.user.update.mockResolvedValue({} as never)
+    const on = await patch(5, true)
+    expect(on.statusCode).toBe(200)
+    expect(on.json()).toEqual({ id: 5, aiDrills: true })
+    expect(dbMock.user.update).toHaveBeenCalledWith({ where: { id: 5 }, data: { aiDrills: true } })
+    expect((await patch(5, false)).json()).toEqual({ id: 5, aiDrills: false })
+
+    ownerActingOn({ id: 8, accountType: 'player' })
+    expect((await patch(8, true)).statusCode).toBe(422)
+
+    userRole()
+    expect((await patch(5, true)).statusCode).toBe(403)
+  })
 })
 
 describe('admin-created accounts and email verification', () => {

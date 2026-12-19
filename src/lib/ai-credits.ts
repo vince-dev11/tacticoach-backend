@@ -97,14 +97,19 @@ export function allowanceFor(ent: Entitlements): { allowance: number | null; per
 
 /**
  * Where this coach stands: the plan's allowance (the owner is not counted).
- * AI-LIVE (19 Dec 2026): no test-coach list any more — the plan decides.
+ * `boost` (AI-SWITCH, 19 Dec 2026): the owner switched AI on for someone whose
+ * plan has none (the free trial) — they get Pro's monthly credits.
  */
-export async function aiCredits(userId: number, opts: { owner: boolean }, now = new Date()): Promise<AiCredits> {
+export async function aiCredits(userId: number, opts: { owner: boolean; boost?: boolean }, now = new Date()): Promise<AiCredits> {
   const cost = AI_JOB_COST.drill
   if (opts.owner) return { cost, allowance: null, used: 0, left: null, period: 'unlimited', resetsAt: null }
 
   const ent = await getEntitlements(userId)
-  const { allowance, period } = allowanceFor(ent)
+  let { allowance, period } = allowanceFor(ent)
+  if (opts.boost && allowance !== null && allowance < (AI_MONTHLY_CREDITS.pro ?? 0)) {
+    allowance = AI_MONTHLY_CREDITS.pro ?? 0
+    period = 'month'
+  }
   if (allowance === null) return { cost, allowance: null, used: 0, left: null, period, resetsAt: null }
 
   // The trial counts everything since the account began; a plan counts this month.

@@ -310,8 +310,9 @@ describe('DRILLGEN-2 · names never leave the server', () => {
 })
 
 describe('DRILLGEN-2 · the route', () => {
-  const caller = (accountType: 'coach' | 'player' | 'parent' = 'coach', role: 'user' | 'owner' = 'owner', email = 'coach@test.dev') =>
-    dbMock.user.findUnique.mockResolvedValue({ accountType, role, email } as never)
+  // AI-SWITCH: aiDrills = the owner switched AI drills on for this user in Admin.
+  const caller = (accountType: 'coach' | 'player' | 'parent' = 'coach', role: 'user' | 'owner' = 'owner', email = 'coach@test.dev', aiDrills = true) =>
+    dbMock.user.findUnique.mockResolvedValue({ accountType, role, email, aiDrills } as never)
   const post = async (payload: Record<string, unknown>) => {
     const app = await getApp()
     return app.inject({ method: 'POST', url: '/api/drillgen/generate', headers: authHeaders(await accessToken()), payload })
@@ -336,11 +337,13 @@ describe('DRILLGEN-2 · the route', () => {
     mutableEnv.ANTHROPIC_API_KEY = undefined
   })
 
-  it('AI-LIVE: no test-coach list — a coach on the trial is refused even if DRILLGEN_TESTERS names them', async () => {
-    getEntitlements.mockResolvedValue(on('free'))
-    caller('coach', 'user', 'tester@club.com')
+  it('AI-SWITCH: no test-coach list — a coach the owner has not switched on is refused even if DRILLGEN_TESTERS names them', async () => {
+    getEntitlements.mockResolvedValue(on('pro'))
+    caller('coach', 'user', 'tester@club.com', false)
     mutableEnv.DRILLGEN_TESTERS = 'tester@club.com'
-    expect((await post(body)).statusCode).toBe(403)
+    const res = await post(body)
+    expect(res.statusCode).toBe(403)
+    expect(res.json().code).toBe('ai_not_enabled')
     mutableEnv.DRILLGEN_TESTERS = undefined
   })
 
@@ -363,22 +366,29 @@ describe('DRILLGEN-2 · the route', () => {
     expect(await get()).toEqual({ enabled: true, allowed: false, owner: false })
   })
 
-  it('AI-ACCESS-2 / AI-LIVE: with no switch, Basic, Pro and Club get AI; the trial sees it locked with an upgrade; a player never does', async () => {
+  it('AI-SWITCH (owner, 19 Dec 2026): only users the owner switched on get AI — on any plan; everyone else sees nothing, paid or not', async () => {
     const app = await getApp()
     const get = async () => (await app.inject({ method: 'GET', url: '/api/drillgen/access', headers: authHeaders(await accessToken()) })).json()
-    caller('coach', 'user')
-    getEntitlements.mockResolvedValue(on('free'))
-    expect(await get()).toMatchObject({ enabled: true, allowed: false, upgrade: true })
-    const res = await post(body)
-    expect(res.statusCode).toBe(403)
-    expect(res.json()).toMatchObject({ code: 'ai_needs_plan', message: 'AI drills come with every paid plan: Basic, Pro and Club.' })
-    getEntitlements.mockResolvedValue(on(null, false))
-    expect((await get()).upgrade).toBeFalsy()
-    for (const plan of ['basic', 'pro', 'club-10']) {
+    // Not switched on: nothing, even on Pro — no button, no locked button
+    for (const plan of ['free', 'basic', 'pro', 'club-10']) {
+      caller('coach', 'user', 'coach@test.dev', false)
       getEntitlements.mockResolvedValue(on(plan))
-      expect(await get()).toMatchObject({ enabled: true, allowed: true })
+      expect(await get()).toEqual({ enabled: true, allowed: false, owner: false })
+      expect((await post(body)).statusCode).toBe(403)
+    }
+    // Switched on: Basic, Pro and Club use their plan's credits
+    for (const [plan, n] of [['basic', 20], ['pro', 100], ['club-10', 75]] as const) {
+      caller('coach', 'user', 'coach@test.dev', true)
+      getEntitlements.mockResolvedValue(on(plan))
+      expect(await get()).toMatchObject({ allowed: true, credits: { allowance: n } })
       expect((await post(body)).statusCode).toBe(200)
     }
+    // Switched on while on the free trial: Pro's 100 a month
+    getEntitlements.mockResolvedValue(on('free'))
+    expect(await get()).toMatchObject({ allowed: true, credits: { allowance: 100, period: 'month' } })
+    // Switched on but no access any more (trial ended, plan lapsed): nothing
+    getEntitlements.mockResolvedValue(on(null, false))
+    expect((await get()).allowed).toBe(false)
   })
 
   it('Keep / Discard is recorded on the caller’s own generations only', async () => {
@@ -403,7 +413,7 @@ describe('DRILLGEN-2 · the route', () => {
     expect((await get()).statusCode).toBe(403)
   })
 
-  it('AI-LIVE (19 Dec 2026): always on — no DRILLGEN_ENABLED / DRILLGEN_OPEN needed for a coach on a paid plan', async () => {
+  it('AI-LIVE (19 Dec 2026): no DRILLGEN_ENABLED / DRILLGEN_OPEN needed for a switched-on coach', async () => {
     mutableEnv.DRILLGEN_OPEN = undefined
     caller('coach', 'user')
     getEntitlements.mockResolvedValue(on('basic'))
@@ -558,7 +568,7 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     dbMock.aiGeneration.create.mockResolvedValue({} as never)
     dbMock.squadPlayer.findMany.mockResolvedValue([] as never)
     vi.stubGlobal('fetch', vi.fn(async () => okResponse(anthropicBody())))
-    dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'user', email: 'c@test.dev' } as never)
+    dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'user', email: 'c@test.dev', aiDrills: true } as never)
     getEntitlements.mockResolvedValue(on('pro'))
     dbMock.aiGeneration.count.mockImplementation((async (a: { where: { outcome?: string } }) => (a.where.outcome ? 0 : 100)) as never)
     const app = await getApp()
@@ -584,7 +594,7 @@ describe('AI-CREDITS · what each plan includes and where a coach stands', () =>
     dbMock.aiGeneration.create.mockResolvedValue({ id: 9 } as never)
     dbMock.squadPlayer.findMany.mockResolvedValue([] as never)
     vi.stubGlobal('fetch', vi.fn(async () => okResponse(anthropicBody())))
-    dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'user', email: 'c@test.dev' } as never)
+    dbMock.user.findUnique.mockResolvedValue({ accountType: 'coach', role: 'user', email: 'c@test.dev', aiDrills: true } as never)
     getEntitlements.mockResolvedValue(on('pro'))
     dbMock.aiGeneration.count.mockImplementation((async (a: { where: { outcome?: string } }) => (a.where.outcome ? 0 : 3)) as never)
     const app = await getApp()

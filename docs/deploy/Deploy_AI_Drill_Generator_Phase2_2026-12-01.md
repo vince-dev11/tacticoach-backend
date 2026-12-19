@@ -459,3 +459,20 @@ Each finding below was checked against the code before it was fixed.
   - AI access is decided only by the plan; the owner always has it.
   - To let someone try AI drills, give them a Basic, Pro or Club plan.
   - Delete `DRILLGEN_TESTERS` from the server `.env`.
+
+## AI drills switched on per user (AI-SWITCH, 19 Dec 2026, owner)
+
+**Migration `73_user_ai_drills`:** adds `users.ai_drills` (BOOLEAN, default false). **Run `npx prisma migrate deploy` before restarting the API.**
+
+- **Who gets AI drills:** only users the owner switches on in **Admin → Users → ⋯ → "Switch AI drills on"**, and you as the owner.
+  - Everyone else sees no AI button at all, paid or not.
+  - A switched-on user still needs editor access (a plan or the trial).
+- **Credits:** from the user's plan (Basic 20, Pro 100, Club 75). A switched-on user on the free trial gets Pro's 100 a month.
+- **Rules:**
+  - Coach and club accounts only. The API refuses to switch it on for a player or parent (422).
+  - Refusal for a user who isn't switched on: 403 `ai_not_enabled`.
+  - The Plan column in Admin shows an "AI drills on" badge.
+- **Tests:**
+  - API: `drillgen` and `admin` (137 pass).
+  - Web: `adminAiSwitch`.
+  - Typecheck is clean in both repos.

@@ -148,20 +148,22 @@ export async function generateDrill(userId: number, input: GenerateIn, deps: Gen
 // ── Who may use it, and the owner's numbers ──────────────────────────────────
 
 /**
- * Who may use it: the owner always, and every
- * coach whose plan includes AI credits — Basic, Pro and Club (AI-ACCESS,
- * owner, 18 Dec 2026: "AI should not show to all users"; AI-LIVE, 19 Dec 2026:
- * no on/open switches any more).
- * `upgrade`: a coach whose plan has no AI (the free trial) — the app shows the
- * AI button locked with an upgrade prompt. Never for players or parents.
+ * Who may use it (AI-SWITCH, owner, 19 Dec 2026: "it should not show to all
+ * users"): the owner always; anyone else only when the owner has switched AI
+ * drills on for them in Admin → Users (`users.ai_drills`) AND they can use the
+ * editor (an active plan or the trial). Everyone else sees nothing at all.
+ * Credits come from their plan; switched on while on the free trial (no AI in
+ * the plan) they get Pro's monthly credits (`boost`).
+ * `upgrade` stays in the answer for the app, and is now always false.
  */
-export async function drillgenAccess(userId: number): Promise<{ allowed: boolean; owner: boolean; upgrade: boolean }> {
-  const me = await db.user.findUnique({ where: { id: userId }, select: { role: true, email: true } })
+export async function drillgenAccess(userId: number): Promise<{ allowed: boolean; owner: boolean; upgrade: boolean; boost: boolean }> {
+  const me = await db.user.findUnique({ where: { id: userId }, select: { role: true, aiDrills: true } })
   const owner = me?.role === 'owner'
-  if (owner) return { allowed: true, owner, upgrade: false }
+  if (owner) return { allowed: true, owner, upgrade: false, boost: false }
+  if (!me?.aiDrills) return { allowed: false, owner, upgrade: false, boost: false }
   const ent = await getEntitlements(userId)
-  if (planHasAi(ent)) return { allowed: true, owner, upgrade: false }
-  return { allowed: false, owner, upgrade: !!ent.editorAccess }
+  if (!ent.editorAccess) return { allowed: false, owner, upgrade: false, boost: false }
+  return { allowed: true, owner, upgrade: false, boost: !planHasAi(ent) }
 }
 
 /** What a non-owner sees of the meta: no tokens, no cost (owner, 1 Dec 2026). */

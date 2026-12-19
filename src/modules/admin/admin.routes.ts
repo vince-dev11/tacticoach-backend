@@ -434,7 +434,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }
     const select = {
       id: true, name: true, surname: true, email: true, clubName: true,
-      emailVerifiedAt: true, createdAt: true, role: true, accountType: true,
+      emailVerifiedAt: true, createdAt: true, role: true, accountType: true, aiDrills: true,
       freeTrialEndsAt: true,
       // WHATSAPP (4 Nov 2026): the number a coach gave at sign-up, for the tap-to-chat link.
       phone: true,
@@ -862,6 +862,22 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!user) return reply.status(404).send({ statusCode: 404, error: 'Not Found', message: 'User not found' })
 
     return reply.send(await grantPlan(id, plan, months, user))
+  })
+
+  // PATCH /admin/users/:id/ai { on } — AI-SWITCH (owner, 19 Dec 2026): switch
+  // AI drills on or off for one user. Off by default for everyone; only the
+  // users switched on here see the AI button (and they still need a plan or
+  // the trial). Never for players or parents.
+  app.patch('/users/:id/ai', async (request, reply) => {
+    const id = Number((request.params as { id: string }).id)
+    const { on } = z.object({ on: z.boolean() }).parse(request.body)
+    const user = await db.user.findUnique({ where: { id }, select: { id: true, accountType: true } })
+    if (!user) return reply.status(404).send({ statusCode: 404, error: 'Not Found', message: 'User not found' })
+    if (on && (user.accountType === 'player' || user.accountType === 'parent')) {
+      return reply.status(422).send({ statusCode: 422, error: 'Unprocessable Entity', message: 'AI drills are for coach and club accounts only.' })
+    }
+    await db.user.update({ where: { id }, data: { aiDrills: on } })
+    return reply.send({ id, aiDrills: on })
   })
 
   // DELETE /admin/users/:id/plan — revoke a complimentary plan (marks the

@@ -4,8 +4,8 @@
 //   200   { status: 'ready', spec, raw, assumed, sheet, meta }
 //       | { status: 'ask', questions, meta }
 //       | { status: 'invalid', message, meta }
-//   403   ai_needs_plan: the coach's plan has no AI (the free trial) — AI-LIVE, 19 Dec 2026:
-//         always on, no DRILLGEN_ENABLED / DRILLGEN_OPEN switches
+//   403   AI drills are not switched on for this user (AI-SWITCH, 19 Dec 2026: the owner
+//         switches them on per user in Admin → Users; no env switches)
 //   402   ai_credits_out: the coach's AI credits for this period are used up
 //         (a repair round is never refused: it is part of the drill already paid for)
 //   503   the daily AI spend cap is reached, or the provider failed
@@ -94,7 +94,7 @@ export async function drillgenRoutes(app: FastifyInstance) {
     if (!access.allowed) {
       return reply.status(403).send(access.upgrade
         ? { statusCode: 403, error: 'Forbidden', code: 'ai_needs_plan', message: 'AI drills come with every paid plan: Basic, Pro and Club.' }
-        : { statusCode: 403, error: 'Forbidden', message: 'AI drills come with every paid plan.' })
+        : { statusCode: 403, error: 'Forbidden', code: 'ai_not_enabled', message: 'AI drills are not switched on for this account.' })
     }
     const body = Body.parse(request.body)
     // SEC-2026-12-03 (S1): a repair is free only for the caller's own recent first
