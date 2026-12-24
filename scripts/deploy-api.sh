@@ -34,6 +34,12 @@ say "1. Backup (this is the rollback — do not skip)"
 bash scripts/backup-db.sh
 
 say "2. Pull"
+# DEPLOY-LOCK (24 Dec 2026): `npm install` on this box rewrites package-lock.json
+# a little, and the next pull then refuses to run. The committed lock is the truth.
+if ! git diff --quiet -- package-lock.json; then
+  echo "package-lock.json was changed on this box by an earlier npm install: resetting it to the committed one"
+  git checkout -- package-lock.json
+fi
 git fetch --all --quiet
 BEFORE=$(git rev-parse --short HEAD)
 git pull --ff-only

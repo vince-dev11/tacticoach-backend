@@ -554,3 +554,27 @@ Review: `tacticoach-frontend/docs/reviews/2026-12-23-ai-drill-quality-review.md`
 **Check after deploy:**
 - Re-run the 24-request batch on the new prompt.
 - Watch Admin → AI usage for "failed after repair". The old prompt's answers trip the new checks in 8 of 17 cases, and the new prompt asks for exactly what they check.
+
+## Live re-test on prompt `dg-2026-12-23b` (24 Dec 2026)
+
+**The run:** 13 first answers, then the repair for each one the checks refused.
+- **First time:** 6 of 13 passed.
+  - **Better than before:** the U9 warm-up is now a possession game (no queue); the U11 finishing line is short; the German 3v2 shows the release.
+- **Refused first time:**
+  - the space for a half pitch, 3 times;
+  - a rondo pass lane, twice;
+  - a corner using a third runner;
+  - a goalkeeping drill (no shot);
+  - success-first, once.
+- **After one repair:** 5 more pass (11 of 13).
+  - **The goalkeeping drill still failed (NO_SHOT).** Fixed: GK-PRACTICE lets a goalkeeping practice end with the keeper's distribution.
+  - **The 13th could not be repaired: the API refused the repair with 422.** **Fixed: REPAIR-LEN.** The new checks' messages are longer than the API's 200-character limit:
+    - API: the limit is now 500;
+    - app: trims at 480 and sends at most 20 issues.
+
+    A coach with that drill would have got an error. **Deploy both repos.**
+- **Still open:**
+  - the AI reads "half pitch" as a quarter (halves both sides) and then shrinks numbers into a big area;
+  - team shape fails in 5 of 7 team games (static, narrow, clustered), and 2 games had a collision;
+  - one corner on 64 x 50 m runs too fast.
+- **Tests:** web drillgen + repairLen (52); API drillgen 67. `tsc -b`, eslint and the API typecheck are clean.

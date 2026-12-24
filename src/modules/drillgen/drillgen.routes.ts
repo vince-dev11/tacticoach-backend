@@ -56,7 +56,9 @@ const Body = z.object({
     // send `repair` with any text and get drills free of credits.
     generationId: z.number().int().positive(),
     previous: z.unknown(),
-    issues: z.array(z.object({ code: z.string().max(30), msg: z.string().max(200), phase: z.number().int().optional() })).min(1).max(20),
+    // REPAIR-LEN (24 Dec 2026, live test): the AI-QUALITY checks' messages ran past
+    // 200 characters and the repair was refused with 422; the app now trims at 480.
+    issues: z.array(z.object({ code: z.string().max(30), msg: z.string().max(500), phase: z.number().int().optional() })).min(1).max(20),
   }).optional(),
 }).refine((b) => b.prompt.length >= 3 || !!b.ctx.topic, { message: 'Describe the practice in a few words, or choose a practice type.', path: ['prompt'] })
 

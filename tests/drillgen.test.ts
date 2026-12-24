@@ -436,6 +436,14 @@ describe('DRILLGEN-2 · the route', () => {
     expect((await post(body)).statusCode).toBe(503)
   })
 
+  it('REPAIR-LEN (24 Dec 2026): a repair issue message up to 500 characters is accepted (was 200 → 422)', async () => {
+    dbMock.aiGeneration.findFirst.mockResolvedValue({ id: 41 } as never)
+    const long = 'x'.repeat(480)
+    const res = await post({ ...body, repair: { generationId: 41, previous: {}, issues: [{ code: 'SUCCESS_FIRST', msg: long }] } })
+    expect(res.statusCode).toBe(200)
+    expect((await post({ ...body, repair: { generationId: 41, previous: {}, issues: [{ code: 'X', msg: 'x'.repeat(501) }] } })).statusCode).toBe(422)
+  })
+
   it('players and parents never reach it (the root guard)', async () => {
     caller('player', 'user')
     expect((await post(body)).json().code).toBe('PLAYER_ACCOUNT')
