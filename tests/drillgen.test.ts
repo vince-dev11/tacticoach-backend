@@ -208,7 +208,7 @@ describe('DRILLGEN-2 · the prompt', () => {
 
 describe('DRILLGEN-6 · coach-facing words and creativity (prompt dg-2026-12-02b)', () => {
   it('the coach never reads player refs or home/away; US coaches read yards; drills stay in metres', () => {
-    expect(PROMPT_VERSION).toBe('dg-2026-12-14a')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-23b')
     expect(SYSTEM).toMatch(/never player refs \("home:1"\) or the words home\/away\/neutral/)
     expect(SYSTEM).toMatch(/yards for US English, metres otherwise\); the drill fields always stay in metres/)
     expect(SYSTEM).toMatch(/gender-neutral/)
@@ -231,7 +231,7 @@ describe('DRILLGEN-6 · coach-facing words and creativity (prompt dg-2026-12-02b
     mutableEnv.ANTHROPIC_API_KEY = 'test-anthropic'
     const f = vi.fn(async () => okResponse(anthropicBody()))
     await callModel({ provider: 'anthropic', model: 'claude-haiku-5-5', system: SYSTEM, turns: [{ role: 'user', text: 'hi' }], schema: DRILL_RESPONSE_SCHEMA, fetchImpl: f as unknown as typeof fetch })
-    expect(JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)).max_tokens).toBe(6000)
+    expect(JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)).max_tokens).toBe(8000)
     mutableEnv.ANTHROPIC_API_KEY = undefined
   })
 })
@@ -418,6 +418,22 @@ describe('DRILLGEN-2 · the route', () => {
     caller('coach', 'user')
     getEntitlements.mockResolvedValue(on('basic'))
     expect((await post(body)).statusCode).toBe(200)
+  })
+
+  it('AI-CUTOFF (23 Dec 2026): an answer cut off at the cap is asked again once, shorter, instead of failing', async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(okResponse({ ...anthropicBody(), stop_reason: 'max_tokens' }))
+      .mockResolvedValueOnce(okResponse(anthropicBody()))
+    vi.stubGlobal('fetch', f)
+    const res = await post(body)
+    expect(res.statusCode).toBe(200)
+    expect(res.json().status).toBe('ready')
+    expect(f).toHaveBeenCalledTimes(2)
+    const second = JSON.parse(String((f.mock.calls[1] as unknown as [string, RequestInit])[1].body))
+    expect(JSON.stringify(second.messages)).toContain('too long and was cut off')
+    // cut off twice: the coach gets the usual "try again", not a crash
+    f.mockReset().mockResolvedValue(okResponse({ ...anthropicBody(), stop_reason: 'max_tokens' }))
+    expect((await post(body)).statusCode).toBe(503)
   })
 
   it('players and parents never reach it (the root guard)', async () => {
@@ -639,7 +655,7 @@ describe('DRILLGEN-8 · winning the ball (the Brazilian coach: the press never w
     expect(SYSTEM).toMatch(/- tackle:/)
     expect(SYSTEM).toMatch(/- intercept:/)
     expect(SYSTEM).toMatch(/Winning the ball/)
-    expect(PROMPT_VERSION).toBe('dg-2026-12-14a')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-23b')
   })
 })
 
@@ -731,7 +747,7 @@ describe('FOOTBALL-V2 · cross, cover, block and the problem reach the engine (B
 
   it('the prompt teaches the new words, the cycle and up to 6 beats', () => {
     for (const w of ['- cross:', '- cover:', '- block:', 'nearPost', 'leftHalf', 'Beats (drill.beats, 1-6)', 'tackle or intercept']) expect(SYSTEM).toContain(w)
-    expect(PROMPT_VERSION).toBe('dg-2026-12-14a')
+    expect(PROMPT_VERSION).toBe('dg-2026-12-23b')
   })
 
   it('the response schema offers the new acts', () => {

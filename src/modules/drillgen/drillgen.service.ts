@@ -10,7 +10,7 @@ import { planHasAi } from '../../lib/ai-credits.js'
 import { getEntitlements } from '../../lib/entitlements.js'
 import { costMicroUsd } from './drillgen.pricing.js'
 import { PROMPT_VERSION, SYSTEM, repairMessage, userMessage, type RepairIn, type RequestIn } from './drillgen.prompt.js'
-import { callModel, DrillgenProviderError, type ProviderName, type Turn, type Usage } from './drillgen.providers.js'
+import { callModel, DrillgenProviderError, isCutOff, type ProviderName, type Turn, type Usage } from './drillgen.providers.js'
 import { DRILL_RESPONSE_SCHEMA, DrillResponse, toDrillSpec, type DrillSpecOut } from './drillgen.schema.js'
 
 export interface GenerateIn extends RequestIn {
@@ -91,6 +91,9 @@ export interface GenerateDeps {
   names?: string[]
 }
 
+/** AI-CUTOFF: the one retry after a cut-off answer. */
+export const SHORTER = 'Your last answer was too long and was cut off. Answer again, shorter: at most 5 beats, at most 4 acts a beat, at most 5 "assumed" lines, 3 rules, and short sentences.'
+
 export async function generateDrill(userId: number, input: GenerateIn, deps: GenerateDeps = {}): Promise<GenerateOut> {
   const provider = deps.provider ?? env.DRILLGEN_PROVIDER
   const model = deps.model ?? env.DRILLGEN_MODEL
@@ -126,7 +129,19 @@ export async function generateDrill(userId: number, input: GenerateIn, deps: Gen
 
   let res
   try {
-    res = await callModel({ provider, model, system: SYSTEM, turns, schema: DRILL_RESPONSE_SCHEMA, fetchImpl: deps.fetchImpl })
+    try {
+      res = await callModel({ provider, model, system: SYSTEM, turns, schema: DRILL_RESPONSE_SCHEMA, fetchImpl: deps.fetchImpl })
+    } catch (err) {
+      // AI-CUTOFF (23 Dec 2026): a long answer ran out of room. Ask once more,
+      // shorter, instead of telling the coach the AI could not answer.
+      if (!isCutOff(err)) throw err
+      await log('error', { input: 0, cached: 0, cacheWrite: 0, output: 0 }, null, 0, 'PROVIDER: cut off, retried shorter')
+      const last = turns[turns.length - 1]
+      const shorter: Turn[] = [...turns.slice(0, -1), { ...last, text: `${last.text}
+
+${SHORTER}` }]
+      res = await callModel({ provider, model, system: SYSTEM, turns: shorter, schema: DRILL_RESPONSE_SCHEMA, fetchImpl: deps.fetchImpl })
+    }
   } catch (err) {
     await log('error', { input: 0, cached: 0, cacheWrite: 0, output: 0 }, null, 0, err instanceof DrillgenProviderError ? `PROVIDER: ${err.message}`.slice(0, 200) : 'CRASH')
     throw err

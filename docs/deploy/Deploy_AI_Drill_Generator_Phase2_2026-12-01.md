@@ -476,3 +476,81 @@ Each finding below was checked against the code before it was fixed.
   - API: `drillgen` and `admin` (137 pass).
   - Web: `adminAiSwitch`.
   - Typecheck is clean in both repos.
+
+## Live check of AI drills (23 Dec 2026)
+
+**Checked on tacticoach.co.uk as the owner:**
+- `/api/drillgen/access` answers allowed.
+- A real "4v2 rondo" was made in about 11 s, cost $0.0013, prompt `dg-2026-12-14a`.
+- No console errors.
+
+**Fixed (web only):**
+- **AI-BAR-ROOM:** the AI draft bar sat over the top of the pitch and hid the top row of the drill (the player on the ball, the ball and two cones). While a draft shows, the board now moves down by the bar's height. Not on phones.
+- The dialog's eyebrow lost "· TESTING", in 7 languages.
+
+**Tests:** `aiDrillBoard` passes; `tsc -b` and eslint are clean.
+
+## "That didn't work" on the live site (AI-GK, 23 Dec 2026)
+
+**What the owner's usage log showed:** 5 of one coach's 6 requests on 23 Dec failed after the repair (en-US). Every repair still had `NUMBERS_GK`.
+
+**Why:**
+- The check said the practice must use **exactly** the goalkeepers picked in the dialog.
+- The prompt says a rondo or possession practice has gk 0.
+- So with 1 or 2 keepers picked, those requests could never pass, even after the repair.
+
+**Fix:**
+- **Web (`validate.ts`):** more keepers than the coach has is still refused. Fewer is now a note (`LEFT_OVER_GK`): the keeper plays outfield or does their own work.
+- **API:** the prompt is now `dg-2026-12-23a`. The keeper count is a maximum, and the AI says in "assumed" what unused keepers do.
+
+**Tests:**
+- Web: 244 drill-engine tests pass.
+- API: `drillgen` 65 pass.
+- Both typechecks are clean.
+
+**Deploy:** both repos — the website for the check, the API for the prompt.
+
+## AI quality fixes from the live review (AI-QUALITY, 23 Dec 2026)
+
+Review: `tacticoach-frontend/docs/reviews/2026-12-23-ai-drill-quality-review.md`. **Deploy both repos.**
+
+**API:**
+- **AI-CUTOFF:** the output cap is now 8,000 (was 6,000) and the timeout 70 s. An answer cut off at the cap is asked once more, shorter, instead of returning 503.
+- **Prompt `dg-2026-12-23b`:**
+  - Practices about the team on the ball show it **succeed first**.
+  - The pocket for `betweenLines` and the release for `overload` are spelled out.
+  - Warm-ups are never a shooting queue; under-12s have no line longer than 3.
+  - Goalkeeping is built around the keeper.
+  - The coach's space is kept (half pitch = half the format's pitch).
+  - "organisation" no longer repeats the numbers, goals or keepers.
+
+**Web (football checks, `validate.ts`, run in the browser before the repair):**
+- **New errors**, so the automatic repair fixes them:
+  - `SUCCESS_FIRST`
+  - `PURPOSE_BETWEEN`
+  - `PURPOSE_OVERLOAD`
+  - `WARMUP_ACTIVE`
+  - `YOUNG_QUEUE`
+  - `SPACE_MATCH`
+- **New note:** `SPACE_PER_PLAYER`.
+- The engine now gets the form's topic, space, format and age (`engineCtx`).
+- **AI-SHAPE:** after a win, the new team on the ball spreads out (fixes the known narrow counter-attack `br-v4-contra`).
+- **AI-FACTS:** a kept AI drill sheet's organisation starts with a line written from the drill, for example "6 v 6 · a mini goal at each end · no keepers", in 7 languages.
+- **AI-FORM:** the AI dialog warns (never blocks) when the coach's choices clash, in 7 languages:
+  - keepers picked for a rondo, possession or warm-up;
+  - no keeper for finishing;
+  - more than 12 players in a small space;
+  - fewer than 6 in a big space;
+  - typed numbers ("5v2") above tonight's count.
+- The "testing" label is gone (earlier today).
+
+**Tests:**
+- Web: 256 AI tests pass, plus 627 language and drill-sheet tests (`tsc -b` and eslint clean). New tests:
+  - `aiFormChecks`;
+  - an AI-QUALITY batch on the 17 live drills (`tests/fixtures/drillgenLive20261223.ts`);
+  - AI-FACTS.
+- API: `drillgen` 66 pass (cut-off retry test added).
+
+**Check after deploy:**
+- Re-run the 24-request batch on the new prompt.
+- Watch Admin → AI usage for "failed after repair". The old prompt's answers trip the new checks in 8 of 17 cases, and the new prompt asks for exactly what they check.

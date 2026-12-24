@@ -59,8 +59,14 @@ export interface CallOptions {
 // 2,500 cut one German answer off in the 2 Dec bake-off (de-5); 4,000 leaves room for long-word languages.
 // FOOTBALL-V2 (14 Dec 2026): up to 6 beats; a 10-player wing attack ran past 4,000 and was cut off three times.
 // Only the tokens written are paid for, so the cap costs nothing on short drills.
-const DEFAULT_MAX_OUTPUT = 6000
-const DEFAULT_TIMEOUT_MS = 45_000
+// AI-CUTOFF (23 Dec 2026, live review): a 12-player build-up on a half pitch
+// still ran past 6,000 — 8,000, and one shorter retry (drillgen.service.ts).
+const DEFAULT_MAX_OUTPUT = 8000
+const DEFAULT_TIMEOUT_MS = 70_000
+
+/** The answer was cut off at the output cap (all three providers say it the same way). */
+export const CUT_OFF = 'the answer was cut off (max tokens)'
+export const isCutOff = (e: unknown): boolean => e instanceof DrillgenProviderError && e.message === CUT_OFF
 
 export function providerKey(p: ProviderName): string | undefined {
   if (p === 'anthropic') return env.ANTHROPIC_API_KEY
@@ -112,7 +118,7 @@ async function callAnthropic(o: CallOptions, key: string, f: typeof fetch) {
     stop_reason?: string
     usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }
   }
-  if (data.stop_reason === 'max_tokens') throw new DrillgenProviderError('the answer was cut off (max tokens)', true)
+  if (data.stop_reason === 'max_tokens') throw new DrillgenProviderError(CUT_OFF, true)
   if (data.stop_reason === 'refusal') throw new DrillgenProviderError('the model refused this request', false)
   const text = (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('')
   const u = data.usage ?? {}
@@ -137,7 +143,7 @@ async function callOpenAi(o: CallOptions, key: string, f: typeof fetch) {
   }
   const choice = data.choices?.[0]
   if (choice?.message?.refusal) throw new DrillgenProviderError('the model refused this request', false)
-  if (choice?.finish_reason === 'length') throw new DrillgenProviderError('the answer was cut off (max tokens)', true)
+  if (choice?.finish_reason === 'length') throw new DrillgenProviderError(CUT_OFF, true)
   const u = data.usage ?? {}
   const cached = u.prompt_tokens_details?.cached_tokens ?? 0
   return {
@@ -171,7 +177,7 @@ async function callGemini(o: CallOptions, key: string, f: typeof fetch) {
     usageMetadata?: { promptTokenCount?: number; cachedContentTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
   }
   const cand = data.candidates?.[0]
-  if (cand?.finishReason === 'MAX_TOKENS') throw new DrillgenProviderError('the answer was cut off (max tokens)', true)
+  if (cand?.finishReason === 'MAX_TOKENS') throw new DrillgenProviderError(CUT_OFF, true)
   // REVIEW-2026-12-03 (R7): a blocked answer is a refusal, not "not JSON".
   if (cand?.finishReason && ['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'].includes(cand.finishReason)) {
     throw new DrillgenProviderError(`the model refused this request (${cand.finishReason})`, false)
